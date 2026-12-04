@@ -1678,7 +1678,7 @@ class TestPostProcessPdf:
             assert "<pdf:Producer>Test Publisher</pdf:Producer>" in raw
             assert "LaTeX with hyperref" in raw
             assert "<xmpRights:Marked>True</xmpRights:Marked>" in raw
-            assert "https://example.com" in raw
+            assert "<xmpRights:WebStatement>https://example.com</xmpRights:WebStatement>" in raw
             assert "Lead Engineer" in raw
             assert "<photoshop:CaptionWriter>Test Author" in raw
             assert "<pdfuaid:part>1</pdfuaid:part>" in raw
