@@ -307,6 +307,26 @@ def test_from_url_routes_local_for_anything_else():
     assert isinstance(llm, llm_mod.LocalLLM)
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://localhost:8080/anthropic.com",
+        "https://evil.example/?next=openai.com",
+        "https://anthropic.com.evil.example",
+        "https://notopenai.com",
+    ],
+)
+def test_from_url_matches_cloud_by_hostname_only(url):
+    """A cloud domain in the path, query or a lookalike host stays local."""
+    llm = cl.from_url(url)
+    assert isinstance(llm, llm_mod.LocalLLM)
+
+
+def test_from_url_routes_cloud_subdomains_and_case():
+    llm = cl.from_url("https://EU.API.Anthropic.com:443/")
+    assert isinstance(llm, cl.CloudLLM)
+
+
 def test_from_url_passes_through_timeout():
     llm = cl.from_url("https://api.anthropic.com", timeout=120)
     assert llm.timeout == 120

@@ -36,11 +36,14 @@ import json
 import os
 import socket
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from typing import Any
 
 from .local_llm import LLMError, LLMParseError, LLMResponse, LLMTimeout, LLMUnavailable
+
+_CLOUD_DOMAINS = ("anthropic.com", "openai.com")
 
 _ENV_KEYS = {
     "anthropic": "ANTHROPIC_API_KEY",
@@ -254,16 +257,24 @@ class CloudLLM:
             return False
 
 
+def _is_cloud_host(url: str) -> bool:
+    """Return True when *url*'s host is a known cloud provider domain."""
+    host = (urllib.parse.urlsplit(url).hostname or "").rstrip(".")
+    return any(host == d or host.endswith("." + d) for d in _CLOUD_DOMAINS)
+
+
 def from_url(url: str, **kwargs: Any):
     """Detect Local vs Cloud from *url* and return the right adapter.
 
-    Cloud is keyed off `anthropic.com` or `openai.com` in the URL;
-    everything else is treated as a local llama.cpp instance.
+    Cloud is keyed off the URL's host being `anthropic.com`,
+    `openai.com` or a subdomain of either; everything else (including
+    those names in the path, the query or a lookalike host) is treated
+    as a local llama.cpp instance, so an API key is never sent there.
     """
     # Avoid a circular import when this module is loaded standalone.
     from .local_llm import LocalLLM
 
-    if "anthropic.com" in url or "openai.com" in url:
+    if _is_cloud_host(url):
         # Drop kwargs that don't apply to CloudLLM (e.g. `timeout`
         # is shared, but local-only flags would error).
         cloud_kwargs = {k: v for k, v in kwargs.items() if k in {"timeout", "model", "api_key"}}

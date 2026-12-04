@@ -1,9 +1,9 @@
 {
   "$schema": "https://glama.ai/api/mcp/v1/schemas/glama.json",
   "maintainers": ["sebastienrousseau"],
-  "title": "inclusio-mcp",
+  "title": "inclusio: accessibility-first LaTeX publishing (PDF/UA-2, WTPDF, PDF/A-4f)",
   "display_name": "Inclusio MCP",
-  "description": "Model Context Protocol server for the Inclusio accessibility-first LaTeX publishing engine. Exposes tools for tagged-PDF generation (PDF/UA-2 + WTPDF + PDF/A-4f triple-conformance), multi-format emission (HTML5 / JATS / EPUB3), C2PA + PAdES + SLSA provenance, LLM-augmented accessibility judges (ATS, citations, JD-fit). Requires `pip install 'inclusio[mcp]'`.",
+  "description": "MCP server for the Inclusio accessibility-first LaTeX publishing engine, for authors and agents that build tagged, conformant PDFs. Four tools: list_docs and doc_count read the document registry, render writes a registered document as LaTeX, Markdown, JSON or text, and audit_pdf checks built PDFs against PDF/UA-2, WTPDF and PDF/A-4f with veraPDF. stdio by default, Streamable HTTP with --http. Requires `pip install 'inclusio[mcp]'`.",
   "version": "0.0.8",
   "repository": "https://github.com/sebastienrousseau/inclusio",
   "homepage": "https://github.com/sebastienrousseau/inclusio",

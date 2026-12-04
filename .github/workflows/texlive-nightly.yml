@@ -12,6 +12,10 @@ on:
         default: 'false'
         type: boolean
 
+permissions:
+  contents: read
+  issues: write  # open/close the health-check issue
+
 env:
   TEXLIVE_VERSION: "2024"
   DOCKER_IMAGE: "texlive/texlive:TL2024-historic"
