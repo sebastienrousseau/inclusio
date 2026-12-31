@@ -44,6 +44,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from inclusio import __version__
+
+# How the content came to be, in the words of the IPTC. C2PA refuses a
+# `c2pa.created` action that does not say it. A text with an AI disclosure
+# must not claim to be free of generative tools.
+_SOURCE_TYPE = "http://cv.iptc.org/newscodes/digitalsourcetype/"
+_BY_A_PERSON = _SOURCE_TYPE + "digitalCreation"
+_WITH_AI = _SOURCE_TYPE + "compositeWithTrainedAlgorithmicMedia"
+
+SIGNING_ALGORITHMS = ("es256", "es384", "es512", "ps256", "ps384", "ps512", "ed25519")
+
 
 class C2PAMissing(RuntimeError):
     """Raised when `c2patool` is required but not installed on PATH."""
@@ -92,7 +103,7 @@ def build_manifest_json(
     author: str,
     publisher: str = "Inclusio",
     claim_generator: str = "inclusio",
-    claim_generator_version: str = "0.1.0",
+    claim_generator_version: str = __version__,
     date_published: str | None = None,
     ai_disclosure: str = "",
     extra_assertions: list[dict[str, Any]] | None = None,
@@ -134,7 +145,14 @@ def build_manifest_json(
         },
         {
             "label": "c2pa.actions",
-            "data": {"actions": [{"action": "c2pa.created"}]},
+            "data": {
+                "actions": [
+                    {
+                        "action": "c2pa.created",
+                        "digitalSourceType": _WITH_AI if ai_disclosure else _BY_A_PERSON,
+                    }
+                ]
+            },
         },
     ]
     if ai_disclosure:
@@ -172,6 +190,7 @@ def embed_manifest(
     cert_path: Path | None = None,
     key_path: Path | None = None,
     timeout: int = 120,
+    algorithm: str = "es256",
 ) -> C2PAResult:
     """Embed *manifest_json* into *pdf_path* via `c2patool`.
 
@@ -188,6 +207,8 @@ def embed_manifest(
             so callers can refuse to publish.
         timeout: subprocess timeout in seconds. 120 is the default
             because PDF re-serialisation on a large doc is not free.
+        algorithm: what the key signs with, one of
+            `SIGNING_ALGORITHMS`.
 
     Returns:
         C2PAResult with the signed PDF path + manifest size +
@@ -201,6 +222,9 @@ def embed_manifest(
     out = output_path if output_path else pdf_path.with_suffix(".c2pa.pdf")
     out.parent.mkdir(parents=True, exist_ok=True)
     manifest_path = out.with_suffix(".manifest.json")
+    signed = bool(cert_path and key_path)
+    if signed:
+        manifest_json = _with_signer(manifest_json, cert_path, key_path, algorithm)
     manifest_path.write_text(manifest_json, encoding="utf-8")
 
     cmd: list[str] = [
@@ -212,25 +236,36 @@ def embed_manifest(
         str(out),
         "--force",  # overwrite if the output exists
     ]
-    if cert_path and key_path:
-        cmd += ["--signer", str(cert_path), "--signer-key", str(key_path)]
 
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
     if result.returncode != 0:
+        # c2patool leaves an unsigned copy behind when it refuses.
+        out.unlink(missing_ok=True)
         raise subprocess.CalledProcessError(
             result.returncode, cmd, output=result.stdout, stderr=result.stderr
         )
 
     # c2patool warns to stderr when falling back to the dev test cert.
-    used_test_cert = (
-        cert_path is None or key_path is None or "test_cert" in (result.stderr or "").lower()
-    )
+    used_test_cert = not signed or "test_cert" in (result.stderr or "").lower()
     return C2PAResult(
         pdf_path=out,
         manifest_bytes=out.stat().st_size - pdf_path.stat().st_size if out.exists() else 0,
         signed_with_test_cert=used_test_cert,
         stderr=result.stderr or "",
     )
+
+
+def _with_signer(manifest_json, cert_path, key_path, algorithm):
+    """Return the manifest with the paths of the signer's files.
+
+    c2patool reads certificate and key from the manifest definition; it
+    has no option for them. The key itself is not copied.
+    """
+    definition = json.loads(manifest_json)
+    definition["alg"] = algorithm
+    definition["sign_cert"] = str(Path(cert_path).resolve())
+    definition["private_key"] = str(Path(key_path).resolve())
+    return json.dumps(definition, indent=2)
 
 
 def verify_manifest(pdf_path: Path, timeout: int = 60) -> dict[str, Any]:

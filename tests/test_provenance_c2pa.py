@@ -19,6 +19,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from inclusio import __version__
 from inclusio.provenance import c2pa
 
 # ── _require_c2patool ──────────────────────────────────────────────────
@@ -41,7 +42,7 @@ def test_require_c2patool_returns_path_when_present(monkeypatch):
 def test_manifest_includes_claim_generator():
     js = c2pa.build_manifest_json(title="T", author="A")
     payload = json.loads(js)
-    assert payload["claim_generator"] == "inclusio/0.1.0"
+    assert payload["claim_generator"] == f"inclusio/{__version__}"
     assert payload["format"] == "application/pdf"
     assert payload["title"] == "T"
 
@@ -62,7 +63,7 @@ def test_manifest_schema_org_assertion_shape():
 def test_manifest_includes_c2pa_actions_assertion():
     payload = json.loads(c2pa.build_manifest_json(title="T", author="A"))
     actions = next(a for a in payload["assertions"] if a["label"] == "c2pa.actions")
-    assert actions["data"]["actions"] == [{"action": "c2pa.created"}]
+    assert [action["action"] for action in actions["data"]["actions"]] == ["c2pa.created"]
 
 
 def test_manifest_date_published_omitted_when_none():
@@ -199,7 +200,7 @@ def test_embed_manifest_signed_with_test_cert_when_no_cert(stub_c2patool, tmp_pa
     assert result.signed_with_test_cert is True
 
 
-def test_embed_manifest_with_cert_and_key_passes_signer_args(stub_c2patool, tmp_path):
+def test_the_manifest_names_certificate_key_and_algorithm(stub_c2patool, tmp_path):
     pdf = tmp_path / "in.pdf"
     pdf.write_bytes(b"%PDF-1.7\n%dummy\n")
     cert = tmp_path / "cert.pem"
@@ -211,12 +212,40 @@ def test_embed_manifest_with_cert_and_key_passes_signer_args(stub_c2patool, tmp_
         c2pa.build_manifest_json(title="T", author="A"),
         cert_path=cert,
         key_path=key,
+        algorithm="ps256",
     )
-    argv = stub_c2patool["argv"]
-    assert "--signer" in argv
-    assert str(cert) in argv
-    assert "--signer-key" in argv
-    assert str(key) in argv
+    # c2patool 0.29.1 has no option for them; it reads the definition.
+    assert not [arg for arg in stub_c2patool["argv"] if arg.startswith("--signer")]
+    definition = json.loads((tmp_path / "in.c2pa.manifest.json").read_text())
+    assert definition["sign_cert"] == str(cert)
+    assert definition["private_key"] == str(key)
+    assert definition["alg"] == "ps256"
+
+
+@pytest.mark.parametrize(
+    ("disclosure", "source"),
+    [("", "digitalCreation"), ("AI edits", "compositeWithTrainedAlgorithmicMedia")],
+)
+def test_the_created_action_says_how_the_text_came_to_be(disclosure, source):
+    """c2patool 0.29.1 refuses `c2pa.created` without a source type."""
+    manifest = json.loads(c2pa.build_manifest_json("T", "A", ai_disclosure=disclosure))
+    (actions,) = [a["data"] for a in manifest["assertions"] if a["label"] == "c2pa.actions"]
+    assert actions["actions"][0]["digitalSourceType"].endswith("/" + source)
+
+
+def test_a_refused_signature_leaves_no_file_behind(monkeypatch, tmp_path):
+    monkeypatch.setattr(c2pa.shutil, "which", lambda _x: "/fake/c2patool")
+
+    def refuse(argv, **_):
+        Path(argv[argv.index("--output") + 1]).write_bytes(b"unsigned copy")
+        return mock.MagicMock(returncode=1, stdout="", stderr="refused")
+
+    monkeypatch.setattr(c2pa.subprocess, "run", refuse)
+    pdf = tmp_path / "in.pdf"
+    pdf.write_bytes(b"%PDF-1.7\n")
+    with pytest.raises(subprocess.CalledProcessError):
+        c2pa.embed_manifest(pdf, c2pa.build_manifest_json(title="T", author="A"))
+    assert not (tmp_path / "in.c2pa.pdf").exists()
 
 
 def test_embed_manifest_raises_on_c2patool_failure(monkeypatch, tmp_path):
