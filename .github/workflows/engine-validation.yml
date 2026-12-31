@@ -109,6 +109,14 @@ jobs:
           unzip -l wheel/*.whl | grep -q 'share/man/man1/inclusio.1$'
           unzip -l wheel/*.whl | grep -q 'share/man/man1/inclusio-mcp.1$'
 
+      - name: The wheel holds every class, template and script (3.12 only)
+        if: matrix.python-version == '3.12'
+        run: |
+          unzip -Z1 wheel/*.whl > wheel/names
+          for file in core/cls/*.cls core/sty/*.sty templates/*.j2 scripts/*.sh; do
+            grep -qx "inclusio/$file" wheel/names || { echo "::error::missing: $file"; exit 1; }
+          done
+
       - name: Measure coverage (3.12 only)
         if: matrix.python-version == '3.12'
         run: make coverage PYTHON=python
