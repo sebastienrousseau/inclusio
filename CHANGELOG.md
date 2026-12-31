@@ -35,6 +35,8 @@ are documented here. Format based on
 - The templates for FAQ, guide and paper began with a doubled backslash.
 - A CV in Markdown linked to the profiles of the maintainer, whoever it was
   about. It now links to those in its own data.
+- A tailored CV is built for the mode asked for, and passes the audit: the line
+  under a heading is marked as decoration under pdfLaTeX too.
 - `src/hello.tex` becomes `build/hello.pdf`, not `build/hello.tex/hello.pdf`.
 - `inclusio sitemap` follows `--content-dir`, and `distclean` stays in the
   content folder.

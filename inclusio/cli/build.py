@@ -349,8 +349,8 @@ def _pdf_path(doc_id, doc_config):
     return folder / f"{Path(doc_config['src']).stem}.pdf"
 
 
-def _discover_tailored(meta):
-    """Discover tailored documents in data/tailored/ and render them.
+def _discover_tailored(meta, mode="draft"):
+    """Discover tailored documents in data/tailored/ and render them for `mode`.
 
     Scans for YAML files (excluding .gitkeep), renders each through the
     appropriate Jinja2 template, copies the result to
@@ -402,7 +402,7 @@ def _discover_tailored(meta):
             render_module = _import_render_module()
             render_latex = render_module.render_latex
             _generate_xmpdata = render_module._generate_xmpdata
-            data["build_mode"] = data.get("build_mode", "draft")
+            data["build_mode"] = data.get("build_mode", mode_to_option(mode))
             output = render_latex(template_name, data)
             RENDERED_DIR.mkdir(parents=True, exist_ok=True)
             rendered_path = RENDERED_DIR / f"{doc_id}.tex"
@@ -669,7 +669,7 @@ def cmd_build(args, meta):
     )
 
     # Discover tailored documents from data/tailored/
-    tailored = _discover_tailored(meta)
+    tailored = _discover_tailored(meta, mode)
     if jobs_only:
         documents = {
             doc_id: config for doc_id, config in documents.items() if config.get("jobs_only")

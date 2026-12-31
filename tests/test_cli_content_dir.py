@@ -147,3 +147,17 @@ def test_a_clean_log_gives_no_warning(tmp_path, capsys):
     (tmp_path / "hello.log").write_text("Output written")
     build._warn_of_lost_letters("hello", tmp_path / "hello.log")
     assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize("mode, option", [("draft", "draft"), ("camera-ready", "final")])
+def test_a_tailored_cv_is_rendered_for_the_asked_mode(content, mode, option, monkeypatch):
+    """A camera-ready CV for a job said DRAFT across the page."""
+    (content / "data" / "tailored").mkdir()
+    (content / "data" / "tailored" / "job.yaml").write_text(
+        "name: {first: Jane, last: Doe}\nexperience: []\n_publisher: {doc_type: cv}\n"
+    )
+    monkeypatch.setattr(build, "check_tools", lambda *_: None)
+    monkeypatch.setattr(build, "build_document", lambda *_, **__: True)
+    assert _run(content, "build", "--mode", mode) == 0
+    source = (content / "src" / "cvs" / "job" / "job.tex").read_text()
+    assert f"\\documentclass[{option},tagged]" in source
