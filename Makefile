@@ -113,12 +113,12 @@ distclean: ## Remove build output + dev artifacts (.coverage, .pytest_cache)
 
 # The manual pages are built from the argument parsers and man/*.include.
 # They are committed, because the wheel installs them (share/man/man1).
-# MAN_DATE is the day their text last changed.
-MAN_DATE := 2026-12-31
+# MAN_EPOCH is the day their text last changed, 2026-12-31, in seconds.
+MAN_EPOCH := 1798675200
 MAN_DIR := man
 VERSION = $(shell sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
 define manpage
-SOURCE_DATE_EPOCH=$$(date -u -d '$(MAN_DATE)' +%s) COLUMNS=80 \
+SOURCE_DATE_EPOCH=$(MAN_EPOCH) COLUMNS=80 \
 $(PYTHON) -c 'from argparse_manpage.cli import main; main()' \
   --module $(2) --function build_parser --prog $(1) --project-name $(1) \
   --version $(VERSION) --description "$(3)" --manual-title "$(1) manual" \
