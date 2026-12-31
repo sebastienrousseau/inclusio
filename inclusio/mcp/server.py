@@ -46,6 +46,7 @@ except ImportError:  # pragma: no cover - exercised by test_mcp_optional_import
     ToolAnnotations = None  # type: ignore[assignment]
     Field = None  # type: ignore[assignment]
 
+from inclusio import __version__
 from inclusio.cli import audit as audit_mod
 from inclusio.cli import build as build_mod
 from inclusio.cli import render as render_mod
@@ -543,19 +544,13 @@ def _engine_version() -> str:
     return data.get("project", {}).get("version", "unknown")
 
 
-def main(
-    argv: list[str] | None = None,
-) -> int:  # pragma: no cover - CLI entry; runs the FastMCP event loop
-    """Entry point for the `inclusio-mcp` console script.
-
-    Builds the FastMCP server, picks the transport (stdio by default,
-    Streamable HTTP when `--http` is passed), and runs the event loop.
-    Exits 1 with a clear install hint when FastMCP isn't installed.
-    """
+def build_parser() -> argparse.ArgumentParser:
+    """Return the parser of `inclusio-mcp`; `make man` builds the page from it."""
     parser = argparse.ArgumentParser(
         prog="inclusio-mcp",
         description="MCP server for the Inclusio engine.",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument(
         "--http",
         action="store_true",
@@ -572,7 +567,19 @@ def main(
         default=8000,
         help="HTTP port (only with --http; default 8000).",
     )
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(
+    argv: list[str] | None = None,
+) -> int:  # pragma: no cover - CLI entry; runs the FastMCP event loop
+    """Entry point for the `inclusio-mcp` console script.
+
+    Builds the FastMCP server, picks the transport (stdio by default,
+    Streamable HTTP when `--http` is passed), and runs the event loop.
+    Exits 1 with a clear install hint when FastMCP isn't installed.
+    """
+    args = build_parser().parse_args(argv)
 
     if FastMCP is None:
         print(

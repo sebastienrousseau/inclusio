@@ -6,12 +6,12 @@
     "url": "https://github.com/sebastienrousseau/inclusio",
     "source": "github"
   },
-  "version": "0.0.8",
+  "version": "0.0.9",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "inclusio",
-      "version": "0.0.8",
+      "version": "0.0.9",
       "transport": {
         "type": "stdio"
       }

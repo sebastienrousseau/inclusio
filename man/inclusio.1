@@ -1,0 +1,400 @@
+.TH INCLUSIO "1" "2026\-12\-31" "inclusio 0.0.9" "inclusio manual"
+.SH NAME
+inclusio \- build and check accessible PDF documents
+.SH SYNOPSIS
+.B inclusio
+.RB [ \-h ]
+.RB [ \-\-version ]
+.RB [ \-\-content\-dir
+.IR CONTENT_DIR ]
+.I command
+.RI [ argument ...]
+.SH DESCRIPTION
+.\" SPDX-License-Identifier: Apache-2.0 OR MIT
+.\" What the argument parser cannot say. `make man` joins the two.
+inclusio turns LaTeX sources and templates into PDF, HTML, JATS and EPUB
+documents that people with assistive technology can read.
+It works on a content folder, whose file
+.I data/meta.yaml
+registers the documents.
+.PP
+\fBbuild\fR needs lualatex, bibtex and latexmk, and the LaTeX classes in the
+source of inclusio.
+\fBemit\fR needs
+.BR pandoc (1),
+and \fBprovenance\fR needs c2patool.
+.PP
+Publications build orchestrator
+
+.SH OPTIONS
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+show this help message and exit
+.TP
+\fB\-\-version\fR
+show program's version number and exit
+
+.TP
+\fB\-\-content\-dir\fR \fI\,CONTENT_DIR\/\fR
+External content directory (overrides INCLUSIO_CONTENT_DIR env var)
+
+.SH
+COMMANDS
+.SS \fBinclusio build\fR
+Compile documents
+
+usage: inclusio build [\-h] [\-\-mode {draft,submission,camera\-ready}]
+                      [\-\-doc DOC] [\-\-jobs JOBS] [\-\-force] [\-\-jobs\-only]
+
+options:
+.RS 7
+.TP
+\fB\-\-mode\fR \fI\,{draft,submission,camera\-ready}\/\fR
+Build mode (default: draft)
+
+.TP
+\fB\-\-doc\fR \fI\,DOC\/\fR
+Build a specific document by ID (see 'list' command)
+
+.TP
+\fB\-\-jobs\fR \fI\,JOBS\/\fR, \fB\-j\fR \fI\,JOBS\/\fR
+Number of parallel build jobs (default: 1)
+
+.TP
+\fB\-\-force\fR
+Bypass content cache and rebuild all
+
+.TP
+\fB\-\-jobs\-only\fR
+Build only tailored or job\-specific documents
+.RE
+
+.SS \fBinclusio render\fR
+Render Jinja2 templates
+
+usage: inclusio render [\-h] \-\-doc DOC [\-\-format {latex,markdown,json}]
+                       [\-\-mode {draft,submission,camera\-ready}]
+
+options:
+.RS 7
+.TP
+\fB\-\-doc\fR \fI\,DOC\/\fR
+Document ID to render
+
+.TP
+\fB\-\-format\fR \fI\,{latex,markdown,json}\/\fR
+Output format (default: latex)
+
+.TP
+\fB\-\-mode\fR \fI\,{draft,submission,camera\-ready}\/\fR
+Build mode (default: draft)
+.RE
+
+.SS \fBinclusio fix\fR
+Auto-fix semantic violations
+
+usage: inclusio fix [\-h] [\-\-dry\-run] [\-\-verbose]
+
+options:
+.RS 7
+.TP
+\fB\-\-dry\-run\fR
+Show what would change without modifying files
+
+.TP
+\fB\-\-verbose\fR
+Show each replacement line\-by\-line
+.RE
+
+.SS \fBinclusio sitemap\fR
+Generate semantic search metadata
+
+usage: inclusio sitemap [\-h] [\-\-pretty] [\-\-stdout]
+
+options:
+.RS 7
+.TP
+\fB\-\-pretty\fR
+Pretty\-print JSON
+
+.TP
+\fB\-\-stdout\fR
+Print to stdout
+.RE
+
+.SS \fBinclusio blog\fR
+Render blog posts to Markdown
+
+usage: inclusio blog [\-h] [\-\-doc DOC]
+
+options:
+.RS 7
+.TP
+\fB\-\-doc\fR \fI\,DOC\/\fR
+Render a specific blog post by ID
+.RE
+
+.SS \fBinclusio tailor\fR
+Generate tailored document from brief
+
+usage: inclusio tailor [\-h] [\-\-type {cv,paper,patent,faq,guide}] [\-\-id ID]
+                       [\-\-base BASE] [\-\-render] [\-\-build]
+                       [\-\-mode {draft,submission,camera\-ready}] [\-\-no\-ai]
+                       brief
+
+arguments:
+.RS 7
+.TP
+\fBbrief\fR
+Path to brief/job description file
+.RE
+
+
+options:
+.RS 7
+.TP
+\fB\-\-type\fR \fI\,{cv,paper,patent,faq,guide}\/\fR
+Document type (default: cv)
+
+.TP
+\fB\-\-id\fR \fI\,ID\/\fR
+Output document ID
+
+.TP
+\fB\-\-base\fR \fI\,BASE\/\fR
+Base data file
+
+.TP
+\fB\-\-render\fR
+Also render to LaTeX
+
+.TP
+\fB\-\-build\fR
+Also compile to PDF
+
+.TP
+\fB\-\-mode\fR \fI\,{draft,submission,camera\-ready}\/\fR
+Build mode (default: draft)
+
+.TP
+\fB\-\-no\-ai\fR
+Skip Claude CLI, use keyword\-based tailoring only
+.RE
+
+.SS \fBinclusio import\-resume\fR
+Convert a JSON Resume document to Euxis CV YAML
+
+usage: inclusio import\-resume [\-h] [\-\-output OUTPUT] input
+
+arguments:
+.RS 7
+.TP
+\fBinput\fR
+Path to the JSON Resume file (.json).
+.RE
+
+
+options:
+.RS 7
+.TP
+\fB\-\-output\fR \fI\,OUTPUT\/\fR, \fB\-o\fR \fI\,OUTPUT\/\fR
+Output YAML path. Omit to print to stdout.
+.RE
+
+.SS \fBinclusio provenance\fR
+Embed C2PA Content Credentials in a registered PDF
+
+usage: inclusio provenance [\-h] \-\-doc DOC [\-\-cert CERT] [\-\-key KEY] [\-\-strict]
+
+options:
+.RS 7
+.TP
+\fB\-\-doc\fR \fI\,DOC\/\fR
+Registered document id (must already be built).
+
+.TP
+\fB\-\-cert\fR \fI\,CERT\/\fR
+Path to PEM\-encoded X.509 signing certificate.
+
+.TP
+\fB\-\-key\fR \fI\,KEY\/\fR
+Path to the PEM\-encoded private key for \-\-cert.
+
+.TP
+\fB\-\-strict\fR
+Exit 1 if the PDF was signed with c2patool's test cert (CI gate).
+.RE
+
+.SS \fBinclusio judge\fR
+Score a registered document against an LLM/heuristic judge
+
+usage: inclusio judge [\-h] \-\-doc DOC [\-\-judge {ats,citations,jd_fit}]
+                      [\-\-brief BRIEF] [\-\-json JSON] [\-\-strict]
+                      [\-\-llm\-url LLM_URL] [\-\-llm\-timeout LLM_TIMEOUT]
+                      [\-\-llm\-model LLM_MODEL]
+
+options:
+.RS 7
+.TP
+\fB\-\-doc\fR \fI\,DOC\/\fR
+Registered template id (must be type=cv for ats).
+
+.TP
+\fB\-\-judge\fR \fI\,{ats,citations,jd_fit}\/\fR
+Which judge to run. `ats` scores a CV against Workday/Greenhouse/Lever
+heuristics; `citations` checks `\\cite` / `\\bibitem` consistency on a paper;
+`jd_fit` ranks a CV against a job\-description brief. Default: ats.
+
+.TP
+\fB\-\-brief\fR \fI\,BRIEF\/\fR
+Job\-description brief path (txt/md). Required when \-\-judge jd_fit.
+
+.TP
+\fB\-\-json\fR \fI\,JSON\/\fR
+Optional path to write the JSON report to.
+
+.TP
+\fB\-\-strict\fR
+Exit 1 if the grade is D or F (CI gate).
+
+.TP
+\fB\-\-llm\-url\fR \fI\,LLM_URL\/\fR
+Optional local LLM server URL for ATS rerank (default off; e.g.
+http://localhost:8080 for llama.cpp). Falls back to heuristic\-only when
+unreachable.
+
+.TP
+\fB\-\-llm\-timeout\fR \fI\,LLM_TIMEOUT\/\fR
+Seconds to wait for the LLM (default 30).
+
+.TP
+\fB\-\-llm\-model\fR \fI\,LLM_MODEL\/\fR
+Model id for cloud LLMs (Anthropic / OpenAI). Default: claude\-opus\-4\-7.
+Ignored for local llama.cpp URLs.
+.RE
+
+.SS \fBinclusio emit\fR
+Emit HTML5 / JATS XML for registered documents
+
+usage: inclusio emit [\-h] [\-\-doc DOC] [\-\-formats FORMATS] [\-\-strict]
+
+options:
+.RS 7
+.TP
+\fB\-\-doc\fR \fI\,DOC\/\fR
+Limit to one document id (default: all registered).
+
+.TP
+\fB\-\-formats\fR \fI\,FORMATS\/\fR
+Comma\-separated subset of {html, jats, epub}. Default: all three.
+
+.TP
+\fB\-\-strict\fR
+Exit non\-zero if any emit fails (CI gate).
+.RE
+
+.SS \fBinclusio assets\fR
+Run asset pipeline
+
+usage: inclusio assets [\-h]
+.SS \fBinclusio lint\fR
+Run quality checks
+
+usage: inclusio lint [\-h]
+.SS \fBinclusio clean\fR
+Remove build/ directory
+
+usage: inclusio clean [\-h]
+.SS \fBinclusio distclean\fR
+Clean + remove dev artifacts
+
+usage: inclusio distclean [\-h]
+.SS \fBinclusio list\fR
+List registered documents
+
+usage: inclusio list [\-h]
+.SH EXIT STATUS
+.TP
+.B 0
+The command did its work, or no command was given.
+.TP
+.B 1
+There is no
+.IR data/meta.yaml ,
+a tool or file is missing, a document failed, or \fB\-\-strict\fR was not met.
+.TP
+.B 2
+The command line is wrong, or names a document that is not registered.
+.PP
+\fBassets\fR and \fBfix\fR end with the status of the script that they run.
+.SH ENVIRONMENT
+.TP
+.B INCLUSIO_CONTENT_DIR
+The content folder, if \fB\-\-content\-dir\fR is not given.
+.TP
+.B INCLUSIO_ARTEFACT_PREFIX
+A folder below
+.I build
+for the finished documents.
+.TP
+.B EUXIS_SUBPROCESS_TIMEOUT
+How many seconds a tool may run.
+The default is 300.
+.TP
+.B EUXIS_AUTO_TAILOR_AI
+Set it to 1, and \fBbuild\fR may use the claude program to tailor new job
+descriptions.
+.SH FILES
+In the content folder:
+.TP
+.I data/meta.yaml
+The documents and their settings.
+.TP
+.I build/
+Everything that inclusio makes.
+\fBclean\fR removes this folder.
+.SH EXAMPLES
+The folder
+.I examples
+in the source has a paper to try.
+List its documents:
+.PP
+.RS 4
+.EX
+inclusio \-\-content\-dir examples/03\-paper\-with\-citations list
+.EE
+.RE
+.PP
+Write the paper as a web page:
+.PP
+.RS 4
+.EX
+export INCLUSIO_CONTENT_DIR=examples/03\-paper\-with\-citations
+inclusio emit \-\-doc paper \-\-formats html
+.EE
+.RE
+.PP
+Check that every citation has its source:
+.PP
+.RS 4
+.EX
+inclusio judge \-\-doc paper \-\-judge citations
+.EE
+.RE
+.SH REPORTING BUGS
+.UR https://github.com/sebastienrousseau/inclusio/issues
+.UE
+.SH SEE ALSO
+.BR inclusio\-mcp (1),
+.BR latexmk (1),
+.BR pandoc (1)
+
+.SH AUTHOR
+.nf
+Sebastien Rousseau
+.fi
+
+.SH DISTRIBUTION
+The latest version of inclusio may be downloaded from
+.UR https://github.com/sebastienrousseau/inclusio
+.UE

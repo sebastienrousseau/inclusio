@@ -5,6 +5,21 @@ are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.0.9] - 2026-12-31
+
+### Added
+
+- Manual pages, `inclusio(1)` and `inclusio-mcp(1)`, which the wheel installs
+  under `share/man/man1`. `make man` builds them from the argument parsers, a
+  test compares them with `--help` both ways, and CI checks them with `man`.
+- `--version` for both programs, and `inclusio.__version__`.
+
+### Changed
+
+- The command line of `inclusio` stands in `inclusio/cli/command_line.py`, one
+  function for each command. `--help` lists every command; four were missing
+  from the list at its end.
+
 ## [0.0.8] - 2026-10-04
 
 ### Changed

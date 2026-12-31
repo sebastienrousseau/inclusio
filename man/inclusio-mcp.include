@@ -1,0 +1,65 @@
+[>DESCRIPTION]
+.\" SPDX-License-Identifier: Apache-2.0 OR MIT
+.\" What the argument parser cannot say. `make man` joins the two.
+inclusio\-mcp lets an assistant work with the documents of
+.BR inclusio (1)
+over the Model Context Protocol: list them, check their PDF files and render them.
+It never changes
+.IR data/meta.yaml .
+.PP
+The assistant starts it and talks to it over standard input and output.
+With \fB\-\-http\fR it listens on a port instead, and has no password: keep the
+host as it is, unless something in front of it checks who may connect.
+.PP
+It needs the package
+.IR inclusio[mcp] .
+.PP
+
+/^\.SH OPTIONS$/
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+show this help message and exit
+
+[=EXIT STATUS]
+.TP
+.B 0
+The client closed the connection.
+.TP
+.B 1
+The mcp package is not installed.
+.TP
+.B 2
+The command line has an unknown option or a wrong value.
+.TP
+.B 3
+The server could not start, for example because the port is taken.
+
+[=ENVIRONMENT]
+.TP
+.B INCLUSIO_CONTENT_DIR
+The folder with the documents: it holds
+.IR data/meta.yaml .
+
+[=EXAMPLES]
+Serve the documents of a folder to an assistant:
+.PP
+.RS 4
+.EX
+INCLUSIO_CONTENT_DIR=~/papers inclusio\-mcp
+.EE
+.RE
+.PP
+Listen on a port of this computer:
+.PP
+.RS 4
+.EX
+inclusio\-mcp \-\-http \-\-port 8765
+.EE
+.RE
+
+[=REPORTING BUGS]
+.UR https://github.com/sebastienrousseau/inclusio/issues
+.UE
+
+[=SEE ALSO]
+.BR inclusio (1)

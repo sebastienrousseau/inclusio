@@ -1,0 +1,110 @@
+[=SYNOPSIS]
+.B inclusio
+.RB [ \-h ]
+.RB [ \-\-version ]
+.RB [ \-\-content\-dir
+.IR CONTENT_DIR ]
+.I command
+.RI [ argument ...]
+
+[>DESCRIPTION]
+.\" SPDX-License-Identifier: Apache-2.0 OR MIT
+.\" What the argument parser cannot say. `make man` joins the two.
+inclusio turns LaTeX sources and templates into PDF, HTML, JATS and EPUB
+documents that people with assistive technology can read.
+It works on a content folder, whose file
+.I data/meta.yaml
+registers the documents.
+.PP
+\fBbuild\fR needs lualatex, bibtex and latexmk, and the LaTeX classes in the
+source of inclusio.
+\fBemit\fR needs
+.BR pandoc (1),
+and \fBprovenance\fR needs c2patool.
+.PP
+
+/^\.SH OPTIONS$/
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+show this help message and exit
+
+[=EXIT STATUS]
+.TP
+.B 0
+The command did its work, or no command was given.
+.TP
+.B 1
+There is no
+.IR data/meta.yaml ,
+a tool or file is missing, a document failed, or \fB\-\-strict\fR was not met.
+.TP
+.B 2
+The command line is wrong, or names a document that is not registered.
+.PP
+\fBassets\fR and \fBfix\fR end with the status of the script that they run.
+
+[=ENVIRONMENT]
+.TP
+.B INCLUSIO_CONTENT_DIR
+The content folder, if \fB\-\-content\-dir\fR is not given.
+.TP
+.B INCLUSIO_ARTEFACT_PREFIX
+A folder below
+.I build
+for the finished documents.
+.TP
+.B EUXIS_SUBPROCESS_TIMEOUT
+How many seconds a tool may run.
+The default is 300.
+.TP
+.B EUXIS_AUTO_TAILOR_AI
+Set it to 1, and \fBbuild\fR may use the claude program to tailor new job
+descriptions.
+
+[=FILES]
+In the content folder:
+.TP
+.I data/meta.yaml
+The documents and their settings.
+.TP
+.I build/
+Everything that inclusio makes.
+\fBclean\fR removes this folder.
+
+[=EXAMPLES]
+The folder
+.I examples
+in the source has a paper to try.
+List its documents:
+.PP
+.RS 4
+.EX
+inclusio \-\-content\-dir examples/03\-paper\-with\-citations list
+.EE
+.RE
+.PP
+Write the paper as a web page:
+.PP
+.RS 4
+.EX
+export INCLUSIO_CONTENT_DIR=examples/03\-paper\-with\-citations
+inclusio emit \-\-doc paper \-\-formats html
+.EE
+.RE
+.PP
+Check that every citation has its source:
+.PP
+.RS 4
+.EX
+inclusio judge \-\-doc paper \-\-judge citations
+.EE
+.RE
+
+[=REPORTING BUGS]
+.UR https://github.com/sebastienrousseau/inclusio/issues
+.UE
+
+[=SEE ALSO]
+.BR inclusio\-mcp (1),
+.BR latexmk (1),
+.BR pandoc (1)

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "inclusio"
-version = "0.0.8"
+version = "0.0.9"
 description = "Accessibility-first publishing engine — PDF/UA-2 + WTPDF + PDF/A-4f, C2PA + PAdES + SLSA provenance, multi-format emission, MCP server."
 readme = "README.md"
 # 3.11 is the floor: 3.9 EOL'd Oct-2025, 3.10 EOLs Oct-2026.
@@ -57,6 +57,8 @@ dev = [
     "sphinx>=7.0",
     "myst-parser>=2.0",
     "furo>=2024.0.0",
+    # Builds man/*.1 from the argument parsers (`make man`).
+    "argparse-manpage>=4.8",
 ]
 # Sprint 6 (S6.4): MCP server. `mcp[cli]` is the official Python SDK
 # from modelcontextprotocol/python-sdk and includes FastMCP +
@@ -137,6 +139,10 @@ inclusio-mcp = "inclusio.mcp.server:main"
 where = ["."]
 include = ["inclusio*"]
 exclude = ["tests*", ".claude*", ".cursor*"]
+
+# `make man` builds the pages; installing the wheel installs them.
+[tool.setuptools.data-files]
+"share/man/man1" = ["man/inclusio.1", "man/inclusio-mcp.1"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "benches"]

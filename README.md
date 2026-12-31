@@ -72,6 +72,8 @@ surface; the LaTeX gate needs WSL or a TeX Live install).
 | `c2patool` | C2PA Content Credentials | [contentauth/c2patool releases](https://github.com/contentauth/c2patool/releases) |
 | `pyhanko` (via `[provenance]`) | PAdES B-T / B-LT / B-LTA signing | Pulled by the extra |
 
+The package installs two manual pages: `man inclusio` and `man inclusio-mcp`.
+
 ### Build from source
 
 ```bash
