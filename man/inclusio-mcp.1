@@ -1,0 +1,92 @@
+.TH INCLUSIO\-MCP "1" "2026\-12\-31" "inclusio\-mcp 0.0.9" "inclusio\-mcp manual"
+.SH NAME
+inclusio\-mcp \- MCP server for the inclusio engine
+.SH SYNOPSIS
+.B inclusio\-mcp
+[-h] [--version] [--http] [--host HOST] [--port PORT]
+.SH DESCRIPTION
+.\" SPDX-License-Identifier: Apache-2.0 OR MIT
+.\" What the argument parser cannot say. `make man` joins the two.
+inclusio\-mcp lets an assistant work with the documents of
+.BR inclusio (1)
+over the Model Context Protocol: list them, check their PDF files and render them.
+It never changes
+.IR data/meta.yaml .
+.PP
+The assistant starts it and talks to it over standard input and output.
+With \fB\-\-http\fR it listens on a port instead, and has no password: keep the
+host as it is, unless something in front of it checks who may connect.
+.PP
+It needs the package
+.IR inclusio[mcp] .
+.PP
+MCP server for the Inclusio engine.
+
+.SH OPTIONS
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+show this help message and exit
+.TP
+\fB\-\-version\fR
+show program's version number and exit
+
+.TP
+\fB\-\-http\fR
+Use Streamable HTTP transport instead of stdio.
+
+.TP
+\fB\-\-host\fR \fI\,HOST\/\fR
+HTTP host (only with \-\-http; default 127.0.0.1).
+
+.TP
+\fB\-\-port\fR \fI\,PORT\/\fR
+HTTP port (only with \-\-http; default 8000).
+.SH EXIT STATUS
+.TP
+.B 0
+The client closed the connection.
+.TP
+.B 1
+The mcp package is not installed.
+.TP
+.B 2
+The command line has an unknown option or a wrong value.
+.TP
+.B 3
+The server could not start, for example because the port is taken.
+.SH ENVIRONMENT
+.TP
+.B INCLUSIO_CONTENT_DIR
+The folder with the documents: it holds
+.IR data/meta.yaml .
+.SH EXAMPLES
+Serve the documents of a folder to an assistant:
+.PP
+.RS 4
+.EX
+INCLUSIO_CONTENT_DIR=~/papers inclusio\-mcp
+.EE
+.RE
+.PP
+Listen on a port of this computer:
+.PP
+.RS 4
+.EX
+inclusio\-mcp \-\-http \-\-port 8765
+.EE
+.RE
+.SH REPORTING BUGS
+.UR https://github.com/sebastienrousseau/inclusio/issues
+.UE
+.SH SEE ALSO
+.BR inclusio (1)
+
+.SH AUTHOR
+.nf
+Sebastien Rousseau
+.fi
+
+.SH DISTRIBUTION
+The latest version of inclusio\-mcp may be downloaded from
+.UR https://github.com/sebastienrousseau/inclusio
+.UE

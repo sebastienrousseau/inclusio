@@ -18,7 +18,7 @@ endif
 # Build Targets
 ###############################################################################
 
-.PHONY: all draft submission final publish publish-jobs assets lint fix render render-md blog tailor sitemap audit audit-strict docs setup clean clean-build distclean test coverage benchmark docstrings validate validate-private list help demo
+.PHONY: all draft submission final publish publish-jobs assets lint fix render render-md blog tailor sitemap audit audit-strict docs setup clean clean-build distclean test coverage benchmark docstrings validate validate-private list help demo man man-check
 
 VHS ?= $(shell which vhs 2>/dev/null || echo /opt/homebrew/bin/vhs)
 
@@ -110,6 +110,34 @@ clean-build: ## Remove only build cache (keep final PDFs)
 
 distclean: ## Remove build output + dev artifacts (.coverage, .pytest_cache)
 	$(BUILD) distclean
+
+# The manual pages are built from the argument parsers and man/*.include.
+# They are committed, because the wheel installs them (share/man/man1).
+# MAN_DATE is the day their text last changed.
+MAN_DATE := 2026-12-31
+MAN_DIR := man
+VERSION = $(shell sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
+define manpage
+SOURCE_DATE_EPOCH=$$(date -u -d '$(MAN_DATE)' +%s) COLUMNS=80 \
+$(PYTHON) -c 'from argparse_manpage.cli import main; main()' \
+  --module $(2) --function build_parser --prog $(1) --project-name $(1) \
+  --version $(VERSION) --description "$(3)" --manual-title "$(1) manual" \
+  --author "Sebastien Rousseau" --url https://github.com/sebastienrousseau/inclusio \
+  --format single-commands-section --include man/$(1).include --output $(MAN_DIR)/$(1).1
+endef
+
+man: ## Build the manual pages man/*.1 (needs argparse-manpage)
+	$(call manpage,inclusio,inclusio.cli.command_line,build and check accessible PDF documents)
+	$(call manpage,inclusio-mcp,inclusio.mcp.server,MCP server for the inclusio engine)
+
+man-check: ## Fail when a manual page is out of date or has a fault
+	mkdir -p build/man
+	$(MAKE) --no-print-directory man MAN_DIR=build/man
+	for page in inclusio.1 inclusio-mcp.1; do \
+	  diff -u man/$$page build/man/$$page || exit 1; \
+	  said=$$(man --warnings -E UTF-8 -l -Tutf8 -Z man/$$page 2>&1 >/dev/null); \
+	  test -z "$$said" || { echo "$$said"; exit 1; }; \
+	done
 
 test: ## Run public engine tests
 	$(PYTHON) -m pytest -q tests/test_assets.py tests/test_build.py tests/test_engine_smoke.py tests/test_macro_contract.py

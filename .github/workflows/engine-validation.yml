@@ -85,7 +85,7 @@ jobs:
       - name: Install test dependencies
         run: |
           uv venv
-          uv pip install pyyaml jinja2 pikepdf pytest pytest-cov pytest-benchmark "interrogate>=1.7" sphinx myst-parser furo "mcp[cli]>=1.27.0,<2"
+          uv pip install pyyaml jinja2 pikepdf pytest pytest-cov pytest-benchmark "interrogate>=1.7" sphinx myst-parser furo "mcp[cli]>=1.27.0,<2" "argparse-manpage==4.8"
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Show Python interpreter
@@ -98,6 +98,16 @@ jobs:
 
       - name: Run public engine test suite
         run: make test PYTHON=python
+
+      - name: Manual pages (3.12 only)
+        if: matrix.python-version == '3.12'
+        # Rebuilds the pages, compares them with the committed ones, runs
+        # `man --warnings`, and looks that the wheel installs them.
+        run: |
+          make man-check PYTHON=python
+          uv build --wheel --out-dir wheel
+          unzip -l wheel/*.whl | grep -q 'share/man/man1/inclusio.1$'
+          unzip -l wheel/*.whl | grep -q 'share/man/man1/inclusio-mcp.1$'
 
       - name: Measure coverage (3.12 only)
         if: matrix.python-version == '3.12'

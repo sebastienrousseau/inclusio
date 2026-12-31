@@ -4,7 +4,8 @@
 
 Single source of truth: ``version`` in ``pyproject.toml``. The same string
 must appear in ``CITATION.cff``, as a ``## [X.Y.Z]`` heading in
-``CHANGELOG.md``, in ``glama.json`` (``version``), and in ``server.json``
+``CHANGELOG.md``, in ``inclusio/__init__.py`` and the title of every page in
+``man/``, in ``glama.json`` (``version``), and in ``server.json``
 (``version`` and every ``packages[].version``).
 
 Usage: python3 scripts/verify_versions.py
@@ -69,6 +70,13 @@ def main() -> int:
     changelog = _changelog_versions()
     if changelog and expected not in changelog:
         problems.append(f"CHANGELOG.md has no [{expected}] heading")
+    for path, wanted in (
+        ("inclusio/__init__.py", f'__version__ = "{expected}"'),
+        ("man/inclusio.1", f'"inclusio {expected}"'),
+        ("man/inclusio-mcp.1", f'"inclusio\\-mcp {expected}"'),
+    ):
+        if wanted not in (ROOT / path).read_text(encoding="utf-8"):
+            problems.append(f"{path} does not name {expected}")
     glama = _json("glama.json")
     if glama is not None:
         print(f"  glama.json             = {glama.get('version')}")
