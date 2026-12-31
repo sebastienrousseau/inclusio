@@ -811,7 +811,7 @@ class TestCmdClean:
 class TestCmdDistclean:
     def test_removes_dev_artifacts(self, tmp_path, monkeypatch, capsys):
         monkeypatch.setattr(build, "BUILD_DIR", tmp_path / "build")
-        monkeypatch.setattr(build, "PROJECT_ROOT", tmp_path)
+        monkeypatch.setattr(build, "CONTENT_ROOT", tmp_path)
         # Create dev artifacts
         (tmp_path / ".coverage").write_text("data")
         cache_dir = tmp_path / ".pytest_cache"
@@ -829,7 +829,7 @@ class TestCmdDistclean:
     def test_distclean_without_dev_artifacts(self, tmp_path, monkeypatch, capsys):
         """No crash when dev artifacts don't exist."""
         monkeypatch.setattr(build, "BUILD_DIR", tmp_path / "nonexistent_build")
-        monkeypatch.setattr(build, "PROJECT_ROOT", tmp_path)
+        monkeypatch.setattr(build, "CONTENT_ROOT", tmp_path)
         meta = {}
         args = Namespace()
         build.cmd_distclean(args, meta)

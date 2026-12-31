@@ -207,3 +207,73 @@ def test_cmd_provenance_surfaces_c2patool_failure(content_root, monkeypatch, cap
     assert excinfo.value.code == 1
     assert "c2patool exit 1" in capsys.readouterr().err
     assert "invalid manifest" in capsys.readouterr().err or True
+
+
+@pytest.fixture
+def c2patool(monkeypatch):
+    """A c2patool that signs, and answers with its `credentials`."""
+    from inclusio.provenance import c2pa as c2pa_mod
+
+    tool = mock.MagicMock(credentials={"validation_state": "Valid"})
+
+    def fake_run(argv, **_):
+        if "--output" in argv:
+            Path(argv[argv.index("--output") + 1]).write_bytes(b"%PDF-1.7 signed")
+        said = json.dumps(tool.credentials) if tool.credentials else ""
+        return mock.MagicMock(returncode=0 if said else 1, stdout=said, stderr="")
+
+    monkeypatch.setattr(c2pa_mod.shutil, "which", lambda _x: "/fake/c2patool")
+    monkeypatch.setattr(c2pa_mod.subprocess, "run", fake_run)
+    return tool
+
+
+def _provenance(*options):
+    """Return the exit status of `inclusio provenance` for the paper."""
+    try:
+        build_mod.main(["provenance", "--doc", "whisper-paper", *options])
+    except SystemExit as end:
+        return end.code
+    return 0
+
+
+def test_output_names_the_signed_file(content_root, c2patool, tmp_path):
+    signed = tmp_path / "out" / "signed.pdf"
+    assert _provenance("--output", str(signed)) == 0
+    assert signed.exists()
+    assert not (content_root / "build" / "papers" / "whisper.c2pa.pdf").exists()
+
+
+def test_verify_prints_the_credentials(content_root, c2patool, capsys):
+    assert _provenance() == 0
+    capsys.readouterr()
+    assert _provenance("--verify") == 0
+    assert json.loads(capsys.readouterr().out) == {"validation_state": "Valid"}
+
+
+@pytest.mark.parametrize(
+    ("credentials", "said"),
+    [({}, "has no Content Credentials"), ({"validation_state": "Invalid"}, "are not valid")],
+)
+def test_verify_fails_without_valid_credentials(
+    content_root, c2patool, capsys, credentials, said
+):
+    assert _provenance() == 0
+    c2patool.credentials = credentials
+    assert _provenance("--verify") == 1
+    assert said in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("options", "said"),
+    [
+        (["--verify"], "not found"),
+        (["--cert", "cert.pem"], "--cert and --key go together"),
+        (["--output", "BUILT"], "names the built PDF itself"),
+    ],
+)
+def test_a_wrong_request_is_refused(content_root, c2patool, capsys, options, said):
+    built = content_root / "build" / "papers" / "whisper.pdf"
+    before = built.read_bytes()
+    assert _provenance(*[str(built) if o == "BUILT" else o for o in options]) == 1
+    assert said in capsys.readouterr().err
+    assert built.read_bytes() == before

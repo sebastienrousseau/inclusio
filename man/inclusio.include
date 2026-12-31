@@ -16,8 +16,8 @@ It works on a content folder, whose file
 .I data/meta.yaml
 registers the documents.
 .PP
-\fBbuild\fR needs lualatex, bibtex and latexmk, and the LaTeX classes in the
-source of inclusio.
+\fBbuild\fR needs lualatex, bibtex and latexmk.
+\fBaudit\fR needs verapdf.
 \fBemit\fR needs
 .BR pandoc (1),
 and \fBprovenance\fR needs c2patool.

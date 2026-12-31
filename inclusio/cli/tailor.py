@@ -30,15 +30,14 @@ from pathlib import Path
 
 import yaml
 
+from inclusio import paths
+
 # ── Paths ────────────────────────────────────────────────────────────────
-SCRIPT_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = SCRIPT_DIR.parent.parent
+PROJECT_ROOT = paths.engine_root()
 DEFAULT_SUBPROCESS_TIMEOUT = int(os.environ.get("EUXIS_SUBPROCESS_TIMEOUT", "300"))
 
-# CONTENT_ROOT: where content lives (data/, src/).
-# Defaults to PROJECT_ROOT; overridden by INCLUSIO_CONTENT_DIR env var.
-_env_content = os.environ.get("INCLUSIO_CONTENT_DIR")
-CONTENT_ROOT = Path(_env_content).resolve() if _env_content else PROJECT_ROOT
+# CONTENT_ROOT: where content lives; see `inclusio.paths`.
+CONTENT_ROOT = paths.content_root()
 
 STOPWORDS_FILE = CONTENT_ROOT / "data" / "stopwords.txt"
 TAILORED_DIR = CONTENT_ROOT / "data" / "tailored"

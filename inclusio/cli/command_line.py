@@ -9,6 +9,7 @@ import argparse
 from pathlib import Path
 
 from inclusio import __version__
+from inclusio.cli import audit, credentials
 
 
 def _add_build(subparsers):
@@ -43,9 +44,18 @@ def _add_build(subparsers):
     )
 
 
+def _add_audit(subparsers):
+    """Add `inclusio audit`."""
+    audit.add_arguments(
+        subparsers.add_parser("audit", help="Check built PDFs against PDF/UA-2, WTPDF and PDF/A-4f")
+    )
+
+
 def _add_render(subparsers):
     """Add `inclusio render`."""
-    render_parser = subparsers.add_parser("render", help="Render Jinja2 templates")
+    render_parser = subparsers.add_parser(
+        "render", help="Write a document's source from its template and data"
+    )
     render_parser.add_argument(
         "--doc",
         required=True,
@@ -53,7 +63,7 @@ def _add_render(subparsers):
     )
     render_parser.add_argument(
         "--format",
-        choices=["latex", "markdown", "json"],
+        choices=["latex", "markdown", "json", "text"],
         default="latex",
         help="Output format (default: latex)",
     )
@@ -148,27 +158,11 @@ def _add_import_resume(subparsers):
 
 def _add_provenance(subparsers):
     """Add `inclusio provenance`."""
-    provenance_parser = subparsers.add_parser(
-        "provenance",
-        help="Embed C2PA Content Credentials in a registered PDF",
-    )
-    provenance_parser.add_argument(
-        "--doc", required=True, help="Registered document id (must already be built)."
-    )
-    provenance_parser.add_argument(
-        "--cert",
-        default=None,
-        help="Path to PEM-encoded X.509 signing certificate.",
-    )
-    provenance_parser.add_argument(
-        "--key",
-        default=None,
-        help="Path to the PEM-encoded private key for --cert.",
-    )
-    provenance_parser.add_argument(
-        "--strict",
-        action="store_true",
-        help="Exit 1 if the PDF was signed with c2patool's test cert (CI gate).",
+    credentials.add_arguments(
+        subparsers.add_parser(
+            "provenance",
+            help="Embed C2PA Content Credentials in a registered PDF, or read them",
+        )
     )
 
 
@@ -276,6 +270,7 @@ def build_parser():
     subparsers = parser.add_subparsers(title="commands", dest="command")
     for add in (
         _add_build,
+        _add_audit,
         _add_render,
         _add_fix,
         _add_sitemap,

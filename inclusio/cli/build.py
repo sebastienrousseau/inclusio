@@ -17,6 +17,7 @@ Usage:
 
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -25,6 +26,8 @@ from pathlib import Path
 
 import yaml
 
+from inclusio import paths
+from inclusio.cli import audit
 from inclusio.cli.command_line import build_parser
 
 # Re-exports from the v0.0.4 `inclusio.pdf` sub-package — preserves the
@@ -43,8 +46,7 @@ from inclusio.pdf.post_process import (
 )
 
 # ── Paths ────────────────────────────────────────────────────────────────
-SCRIPT_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = SCRIPT_DIR.parent.parent
+PROJECT_ROOT = paths.engine_root()
 DEFAULT_SUBPROCESS_TIMEOUT = int(os.environ.get("EUXIS_SUBPROCESS_TIMEOUT", "300"))
 AUTO_TAILOR_USE_AI = os.environ.get("EUXIS_AUTO_TAILOR_AI", "").lower() in {
     "1",
@@ -53,27 +55,9 @@ AUTO_TAILOR_USE_AI = os.environ.get("EUXIS_AUTO_TAILOR_AI", "").lower() in {
     "on",
 }
 
-# CONTENT_ROOT: where content lives (data/, src/, templates/, build/).
-# Defaults to PROJECT_ROOT; overridden by INCLUSIO_CONTENT_DIR env var or
-# --content-dir CLI flag for split-repo workflows.
-#
-# Legacy `EUXIS_CONTENT_DIR` is honoured for one minor cycle (until
-# inclusio v0.3) with a DeprecationWarning, so content repositories
-# pinned to the old name keep working through the rename window.
-_env_content = os.environ.get("INCLUSIO_CONTENT_DIR")
-if _env_content is None:
-    _legacy_content = os.environ.get("EUXIS_CONTENT_DIR")
-    if _legacy_content is not None:
-        import warnings
-
-        warnings.warn(
-            "EUXIS_CONTENT_DIR is deprecated; use INCLUSIO_CONTENT_DIR. "
-            "Legacy support will be removed in inclusio v0.3.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        _env_content = _legacy_content
-CONTENT_ROOT = Path(_env_content).resolve() if _env_content else PROJECT_ROOT
+# CONTENT_ROOT: where content lives (data/, src/, templates/, build/); see
+# `inclusio.paths`. The --content-dir CLI flag overrides it.
+CONTENT_ROOT = paths.content_root()
 
 META_FILE = CONTENT_ROOT / "data" / "meta.yaml"
 BUILD_DIR = CONTENT_ROOT / "build"
@@ -348,7 +332,7 @@ def _artifact_subdir(doc_id, doc_config):
         subdir = ""
         if src.startswith("src/"):
             parts = src.split("/")
-            if len(parts) >= 2:
+            if len(parts) >= 3:  # src/paper.tex lies in no domain
                 subdir = parts[1]  # cvs, papers, patents, faqs, guides
         elif "build/rendered" in src or doc_config.get("description", "").startswith("Tailored"):
             subdir = "jobs"
@@ -357,6 +341,12 @@ def _artifact_subdir(doc_id, doc_config):
     if subdir == "jobs" and job_folder:
         return f"jobs/{job_folder}"
     return subdir
+
+
+def _pdf_path(doc_id, doc_config):
+    """Return where `cmd_build` puts the PDF of a document."""
+    folder = _artefact_base() / _artifact_subdir(doc_id, doc_config)
+    return folder / f"{Path(doc_config['src']).stem}.pdf"
 
 
 def _discover_tailored(meta):
@@ -510,6 +500,19 @@ def _expand_ats_pairs(meta):
     return expanded
 
 
+def _warn_of_lost_letters(doc_id, log):
+    """Name the characters that the fonts lack; TeX drops them silently."""
+    if not log.exists():
+        return
+    lost = re.findall(
+        r"Missing character: There is no (\S+) .*in font (?!nullfont)",
+        log.read_text(encoding="utf-8", errors="replace"),
+    )
+    if lost:
+        letters = " ".join(sorted(set(lost)))
+        print(f"  WARN {doc_id}: not in the PDF, because its fonts lack them: {letters}")
+
+
 def build_document(doc_id, doc_config, mode, meta, force=False):
     """Compile a single document."""
     src_path = CONTENT_ROOT / doc_config["src"]
@@ -634,6 +637,7 @@ def build_document(doc_id, doc_config, mode, meta, force=False):
         _post_process_pdf(dest, doc_id, doc_config, meta)
         _write_cache(doc_id, src_path)
         print(f"  OK   {doc_id} → {dest}")
+        _warn_of_lost_letters(doc_id, build_dir / f"{Path(tex_file).stem}.log")
     else:
         print(f"  WARN {doc_id}: compiled but no PDF produced at {built_pdf}")
         return False
@@ -819,6 +823,18 @@ def cmd_render(args, meta):
     render_module.render_document(doc_id, fmt, mode, content_root=CONTENT_ROOT)
 
 
+def _module_env():
+    """Return the environment for `python -m inclusio...` in the content folder.
+
+    A checkout need not be installed, so the child is told where the
+    package lies.
+    """
+    env = {**os.environ, "INCLUSIO_CONTENT_DIR": str(CONTENT_ROOT)}
+    package_home = str(Path(paths.__file__).resolve().parent.parent)
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, [package_home, env.get("PYTHONPATH")]))
+    return env
+
+
 def cmd_fix(args, meta):
     """Auto-fix semantic violations in source files.
 
@@ -832,12 +848,10 @@ def cmd_fix(args, meta):
         cmd.append("--dry-run")
     if getattr(args, "verbose", False):
         cmd.append("--verbose")
-    env = os.environ.copy()
-    env["INCLUSIO_CONTENT_DIR"] = str(CONTENT_ROOT)
     result = subprocess.run(
         cmd,
         cwd=str(CONTENT_ROOT),
-        env=env,
+        env=_module_env(),
         timeout=DEFAULT_SUBPROCESS_TIMEOUT,
     )
     sys.exit(result.returncode)
@@ -858,7 +872,8 @@ def cmd_sitemap(args, meta):
         cmd.append("--stdout")
     result = subprocess.run(
         cmd,
-        cwd=str(PROJECT_ROOT),
+        cwd=str(CONTENT_ROOT),
+        env=_module_env(),
         timeout=DEFAULT_SUBPROCESS_TIMEOUT,
     )
     sys.exit(result.returncode)
@@ -921,7 +936,7 @@ def cmd_distclean(args, meta):
     """Remove build output and dev environment artifacts."""
     cmd_clean(args, meta)
     for name in _DEV_ARTIFACTS:
-        target = PROJECT_ROOT / name
+        target = CONTENT_ROOT / name
         if target.is_file():
             target.unlink()
             print(f"Removed {target}")
@@ -967,7 +982,7 @@ def cmd_provenance(args, meta):
     Without `--cert` + `--key`, falls back to c2patool's built-in
     test cert and warns — fine for development, NOT publication.
     """
-    from inclusio.provenance import c2pa as c2pa_mod
+    from inclusio.cli import credentials
 
     documents = meta.get("documents", {}) or {}
     if args.doc not in documents:
@@ -982,51 +997,14 @@ def cmd_provenance(args, meta):
         print(f"ERROR: {args.doc} has no `src:` in meta", file=sys.stderr)
         sys.exit(2)
 
-    # The PDF path follows `_artifact_subdir(doc_id, doc)/{stem}.pdf`,
-    # mirroring how cmd_build resolves outputs.
-    artefact_subdir = _artifact_subdir(args.doc, doc)
-    pdf_stem = Path(src_rel).stem
-    pdf_path = _artefact_base() / artefact_subdir / f"{pdf_stem}.pdf"
+    pdf_path = _pdf_path(args.doc, doc)
     if not pdf_path.exists():
         print(
-            f"ERROR: {pdf_path} not found. Run `make publish` (or "
-            "`inclusio build --mode camera-ready`) first.",
+            f"ERROR: {pdf_path} not found. Run `inclusio build --mode camera-ready` first.",
             file=sys.stderr,
         )
         sys.exit(1)
-
-    author_block = meta.get("author", {}) or {}
-    manifest_json = c2pa_mod.build_manifest_json(
-        title=doc.get("title", args.doc),
-        author=author_block.get("name", ""),
-        publisher=author_block.get("publisher", "Inclusio"),
-        date_published=doc.get("filing_date") or None,
-        ai_disclosure=doc.get("ai_disclosure") or meta.get("ai_disclosure") or "",
-    )
-
-    cert = Path(args.cert) if args.cert else None
-    key = Path(args.key) if args.key else None
-    try:
-        result = c2pa_mod.embed_manifest(pdf_path, manifest_json, cert_path=cert, key_path=key)
-    except c2pa_mod.C2PAMissing as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        sys.exit(1)
-    except subprocess.CalledProcessError as exc:
-        print(
-            f"ERROR: c2patool exit {exc.returncode}: {(exc.stderr or '').strip()[:300]}",
-            file=sys.stderr,
-        )
-        sys.exit(1)
-
-    print(f"  OK   {args.doc} → {result.pdf_path}")
-    print(f"  manifest bytes: {result.manifest_bytes}")
-    if result.signed_with_test_cert:
-        print(
-            "  WARN: signed with c2patool's test cert (development only). "
-            "Pass --cert + --key for publication-ready signatures."
-        )
-    if args.strict and result.signed_with_test_cert:
-        sys.exit(1)
+    credentials.run(args, doc, meta, pdf_path)
 
 
 def cmd_judge(args, meta):
@@ -1354,8 +1332,8 @@ def cmd_tailor(args, meta):
 def main(argv=None):
     """Entry point for `python -m inclusio.cli.build`.
 
-    Parses the top-level subcommand (build / render / blog / tailor /
-    fix / sitemap / assets / lint / clean / distclean / list / emit /
+    Parses the top-level subcommand (build / audit / render / blog /
+    tailor / fix / sitemap / assets / lint / clean / distclean / list / emit /
     judge / provenance / import-resume) and dispatches to the matching
     `cmd_*` handler. With no subcommand, prints help and exits 0.
     """
@@ -1370,7 +1348,9 @@ def main(argv=None):
     if getattr(args, "content_dir", None):
         _resolve_content_paths(args.content_dir)
 
-    meta = load_meta()
+    if args.command == "audit":
+        sys.exit(audit.run(args, CONTENT_ROOT if args.content_dir else None))
+    meta = {} if args.command == "import-resume" else load_meta()
 
     commands = {
         "build": cmd_build,

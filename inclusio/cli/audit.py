@@ -35,7 +35,6 @@ macOS or the official installer (see .github/workflows/verapdf.yml).
 
 import argparse
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -47,16 +46,12 @@ try:
 except ImportError:  # pragma: no cover - PyYAML is a hard dep at install time
     yaml = None
 
+from inclusio import paths
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = SCRIPT_DIR.parent.parent
-
-# CONTENT_ROOT: where build/ lives. Honours INCLUSIO_CONTENT_DIR.
-_env_content = os.environ.get("INCLUSIO_CONTENT_DIR")
-CONTENT_ROOT = Path(_env_content).resolve() if _env_content else PROJECT_ROOT
+# CONTENT_ROOT: where content lives; see `inclusio.paths`.
+CONTENT_ROOT = paths.content_root()
 DEFAULT_BUILD_DIR = CONTENT_ROOT / "build"
 DEFAULT_AUDIT_DIR = DEFAULT_BUILD_DIR / ".audit"
-DEFAULT_META = CONTENT_ROOT / "data" / "meta.yaml"
 
 
 # Flavour catalogue. Each entry: (veraPDF flavour, human label, blocking).
@@ -285,22 +280,13 @@ def _is_blocking(report: dict, status_set=("FAIL", "ERROR")) -> bool:
     return False
 
 
-def main(argv=None):
-    """Entry point for `python -m inclusio.cli.audit`.
-
-    Parses the audit CLI flags, resolves the PDF set, runs veraPDF over
-    every (pdf, flavour) pair, writes JSON + Markdown reports, and
-    returns the process exit code (0 success, 1 blocking failure in
-    `--strict` mode).
-    """
-    parser = argparse.ArgumentParser(
-        description="Euxis EAA / accessibility audit for built PDFs.",
-    )
+def add_arguments(parser):
+    """Add the options of the audit; `inclusio audit` takes the same."""
     parser.add_argument(
         "target",
         nargs="?",
-        default=str(DEFAULT_BUILD_DIR),
-        help="PDF file or directory to audit (default: $INCLUSIO_CONTENT_DIR/build)",
+        default=None,
+        help="PDF file or directory to audit (default: build/ of the content folder)",
     )
     parser.add_argument(
         "--flavours",
@@ -335,12 +321,14 @@ def main(argv=None):
     )
     parser.add_argument(
         "--meta",
-        default=str(DEFAULT_META),
-        help=f"meta.yaml path for registry filter (default: {DEFAULT_META})",
+        default=None,
+        help="meta.yaml path for registry filter (default: data/meta.yaml of the content folder)",
     )
-    args = parser.parse_args(argv)
 
-    requested = [f.strip() for f in args.flavours.split(",") if f.strip()]
+
+def _requested_flavours(names):
+    """Return the flavours in the comma-separated *names*."""
+    requested = [f.strip() for f in names.split(",") if f.strip()]
     flavours = [f for f in DEFAULT_FLAVOURS if f[0] in requested]
     unknown = set(requested) - {f[0] for f in flavours}
     if unknown:
@@ -348,38 +336,62 @@ def main(argv=None):
             f"WARNING: unknown flavours skipped: {', '.join(sorted(unknown))}",
             file=sys.stderr,
         )
+    return flavours
 
-    target = Path(args.target).resolve()
-    registry = set() if args.all else _registry_stems(Path(args.meta))
-    pdfs = collect_pdfs(target, DEFAULT_BUILD_DIR, registry_stems=registry)
-    if not pdfs:
-        print(f"No PDFs found under {target}", file=sys.stderr)
-        # Empty target is still success in non-strict mode (nothing to audit).
-        return 0 if not args.strict else 1
 
-    report = audit(pdfs, flavours=flavours, timeout=args.timeout)
-
-    # Output paths.
-    DEFAULT_AUDIT_DIR.mkdir(parents=True, exist_ok=True)
+def _write_reports(report, args, audit_dir):
+    """Write the JSON and Markdown reports and say where they are."""
+    audit_dir.mkdir(parents=True, exist_ok=True)
     ts = report["finished_at"].replace(":", "").replace("-", "")[:15]
-    json_path = Path(args.json) if args.json else DEFAULT_AUDIT_DIR / f"eaa-{ts}.json"
-    md_path = Path(args.markdown) if args.markdown else DEFAULT_AUDIT_DIR / f"eaa-{ts}.md"
-
-    json_path.parent.mkdir(parents=True, exist_ok=True)
+    json_path = Path(args.json) if args.json else audit_dir / f"eaa-{ts}.json"
+    md_path = Path(args.markdown) if args.markdown else audit_dir / f"eaa-{ts}.md"
+    text = json.dumps(report, indent=2) + "\n"
+    # The MCP server hands out the last report under this name.
+    for path in (json_path, audit_dir / "latest.json"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
     md_path.parent.mkdir(parents=True, exist_ok=True)
-    json_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     md_path.write_text(render_markdown(report), encoding="utf-8")
 
     print(render_markdown(report))
     print(f"JSON: {json_path}")
     print(f"Markdown: {md_path}")
 
+
+def run(args, content_root=None):
+    """Audit what *args* names and return the exit status.
+
+    The status is 0 on success and 1 on a blocking failure in
+    `--strict` mode. *content_root* stands for the folder that
+    `inclusio.paths` finds.
+    """
+    root = Path(content_root) if content_root else None
+    build_dir = root / "build" if root else DEFAULT_BUILD_DIR
+    audit_dir = build_dir / ".audit" if root else DEFAULT_AUDIT_DIR
+    meta = Path(args.meta) if args.meta else (root or CONTENT_ROOT) / "data" / "meta.yaml"
+
+    flavours = _requested_flavours(args.flavours)
+    target = Path(args.target or build_dir).resolve()
+    registry = set() if args.all else _registry_stems(meta)
+    pdfs = collect_pdfs(target, build_dir, registry_stems=registry)
+    if not pdfs:
+        print(f"No PDFs found under {target}", file=sys.stderr)
+        # Empty target is still success in non-strict mode (nothing to audit).
+        return 0 if not args.strict else 1
+
+    report = audit(pdfs, flavours=flavours, timeout=args.timeout)
+    _write_reports(report, args, audit_dir)
+    return _strict_status(report) if args.strict else 0
+
+
+def _strict_status(report):
+    """Return 1, and say why, unless every blocking check passed."""
     # Order matters: a missing veraPDF is the root cause for every SKIP
     # status in the report, so surface it first with a clearer error.
     # Otherwise `_is_blocking` (which counts only FAIL/ERROR, not SKIP)
     # returns False on a runner with no verapdf installed, and the gate
     # silently passes — exactly the opposite of what --strict promises.
-    if args.strict and not report["verapdf_present"]:
+    if not report["verapdf_present"]:
         print(
             "STRICT MODE: verapdf is required but not installed on PATH. "
             "Install via `brew install verapdf` on macOS or see "
@@ -387,10 +399,23 @@ def main(argv=None):
             file=sys.stderr,
         )
         return 1
-    if args.strict and _is_blocking(report):
+    if _is_blocking(report):
         print("STRICT MODE: blocking-flavour failures detected.", file=sys.stderr)
         return 1
     return 0
+
+
+def main(argv=None):
+    """Entry point for `python -m inclusio.cli.audit`.
+
+    Parses the audit CLI flags, runs veraPDF over every (pdf, flavour)
+    pair, writes JSON + Markdown reports, and returns the exit status.
+    """
+    parser = argparse.ArgumentParser(
+        description="Euxis EAA / accessibility audit for built PDFs.",
+    )
+    add_arguments(parser)
+    return run(parser.parse_args(argv))
 
 
 if __name__ == "__main__":
