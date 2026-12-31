@@ -192,6 +192,39 @@ def test_tagged_without_metadata_errors(project_root, tmp_path):
 
 
 @pytest.mark.skipif(not _has("lualatex"), reason="lualatex not installed")
+def test_letters_beyond_latin_1_reach_the_page(project_root, tmp_path):
+    """Under LuaLaTeX a dash vanished, and a pound sign printed as "č"."""
+    tex = tmp_path / "letters.tex"
+    tex.write_text(
+        r"""\DocumentMetadata{lang=en-GB, testphase={phase-III, sec-latex}}
+\documentclass[final,tagged]{pub-cv}
+\title{Świat}\author{Łódź}
+\newcommand\compare[2]{\setbox0\hbox{#1}\setbox2\hbox{#2}%
+  \typeout{SAME \ifdim\wd0=\wd2 yes\else no\fi}}
+\begin{document}
+\section{“Łódź” – café}\label{é}See \ref{é}: Dvořák’s … € • Çağrı — ß × ÷ ÿ.
+\compare{£}{\textsterling}\compare{ß}{\ss}\compare{×}{\texttimes}
+\end{document}
+""",
+        encoding="utf-8",
+    )
+    env = os.environ.copy()
+    env["TEXINPUTS"] = f"{project_root}/core/cls:{project_root}/core/sty:{tmp_path}:"
+    result = subprocess.run(
+        ["lualatex", "-interaction=nonstopmode", "-halt-on-error", tex.name],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    log = (tmp_path / "letters.log").read_text(encoding="utf-8", errors="replace")
+    assert result.returncode == 0, log[-1500:]
+    assert "Missing character" not in log
+    assert log.count("SAME yes") == 3
+
+
+@pytest.mark.skipif(not _has("lualatex"), reason="lualatex not installed")
 def test_final_untagged_escape_hatch(project_root, tmp_path):
     """[final-untagged] still compiles (legacy pdfx path) without tagging."""
     # pdfx (loaded on the legacy [final-untagged] path) requires a
