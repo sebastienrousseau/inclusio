@@ -192,6 +192,61 @@ def test_tagged_without_metadata_errors(project_root, tmp_path):
 
 
 @pytest.mark.skipif(not _has("lualatex"), reason="lualatex not installed")
+def test_letters_beyond_latin_1_reach_the_page(project_root, tmp_path):
+    """Under LuaLaTeX a dash vanished, and a pound sign printed as "č"."""
+    tex = tmp_path / "letters.tex"
+    tex.write_text(
+        r"""\DocumentMetadata{lang=en-GB, testphase={phase-III, sec-latex}}
+\documentclass[final,tagged]{pub-cv}
+\title{Świat}\author{Łódź}
+\newcommand\compare[2]{\setbox0\hbox{#1}\setbox2\hbox{#2}%
+  \typeout{SAME \ifdim\wd0=\wd2 yes\else no\fi}}
+\begin{document}
+\section{“Łódź” – café}\label{é}See \ref{é}: Dvořák’s … € • Çağrı — ß × ÷ ÿ.
+\compare{£}{\textsterling}\compare{ß}{\ss}\compare{×}{\texttimes}
+\end{document}
+""",
+        encoding="utf-8",
+    )
+    env = os.environ.copy()
+    env["TEXINPUTS"] = f"{project_root}/core/cls:{project_root}/core/sty:{tmp_path}:"
+    result = subprocess.run(
+        ["lualatex", "-interaction=nonstopmode", "-halt-on-error", tex.name],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    log = (tmp_path / "letters.log").read_text(encoding="utf-8", errors="replace")
+    assert result.returncode == 0, log[-1500:]
+    assert "Missing character" not in log
+    assert log.count("SAME yes") == 3
+
+
+@pytest.mark.skipif(
+    not (_has("pdflatex") and _has("verapdf")), reason="pdflatex + verapdf both required"
+)
+def test_the_line_under_a_cv_heading_is_an_artifact(project_root, tmp_path):
+    """pdfLaTeX left it untagged, so every CV with a heading failed PDF/UA-2."""
+    tex = tmp_path / "cv.tex"
+    tex.write_text((project_root / "src" / "cvs" / "cv.tex").read_text(encoding="utf-8"))
+    assert r"\section{" in tex.read_text()
+    env = os.environ.copy()
+    env["TEXINPUTS"] = f"{project_root}/core/cls:{project_root}/core/sty:{tmp_path}:"
+    for _ in range(2):
+        subprocess.run(
+            ["pdflatex", "-interaction=nonstopmode", tex.name],
+            cwd=tmp_path,
+            env=env,
+            capture_output=True,
+            timeout=120,
+        )
+    passed, said = _verapdf_passes(tmp_path / "cv.pdf", "ua2")
+    assert passed, said
+
+
+@pytest.mark.skipif(not _has("lualatex"), reason="lualatex not installed")
 def test_final_untagged_escape_hatch(project_root, tmp_path):
     """[final-untagged] still compiles (legacy pdfx path) without tagging."""
     # pdfx (loaded on the legacy [final-untagged] path) requires a

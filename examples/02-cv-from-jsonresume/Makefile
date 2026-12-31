@@ -11,8 +11,8 @@ import: ## Convert resume.json → data/cv-data.yaml
 build: import ## Render Jinja2 → LaTeX → PDF
 	$(INCLUSIO) build --doc cv --mode draft
 
-audit: ## veraPDF audit
-	$(INCLUSIO) audit --strict || true
+audit: ## veraPDF audit; needs `verapdf` on PATH
+	$(INCLUSIO) audit --strict
 
 ats: ## ATS heuristic score
 	$(INCLUSIO) judge --doc cv --judge ats

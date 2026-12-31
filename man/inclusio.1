@@ -1,4 +1,4 @@
-.TH INCLUSIO "1" "2026\-12\-31" "inclusio 0.0.9" "inclusio manual"
+.TH INCLUSIO "1" "2026\-12\-31" "inclusio 0.0.10" "inclusio manual"
 .SH NAME
 inclusio \- build and check accessible PDF documents
 .SH SYNOPSIS
@@ -18,8 +18,8 @@ It works on a content folder, whose file
 .I data/meta.yaml
 registers the documents.
 .PP
-\fBbuild\fR needs lualatex, bibtex and latexmk, and the LaTeX classes in the
-source of inclusio.
+\fBbuild\fR needs lualatex, bibtex and latexmk.
+\fBaudit\fR needs verapdf.
 \fBemit\fR needs
 .BR pandoc (1),
 and \fBprovenance\fR needs c2patool.
@@ -69,10 +69,58 @@ Bypass content cache and rebuild all
 Build only tailored or job\-specific documents
 .RE
 
-.SS \fBinclusio render\fR
-Render Jinja2 templates
+.SS \fBinclusio audit\fR
+Check built PDFs against PDF/UA-2, WTPDF and PDF/A-4f
 
-usage: inclusio render [\-h] \-\-doc DOC [\-\-format {latex,markdown,json}]
+usage: inclusio audit [\-h] [\-\-flavours FLAVOURS] [\-\-json JSON]
+                      [\-\-markdown MARKDOWN] [\-\-strict] [\-\-timeout TIMEOUT]
+                      [\-\-all] [\-\-meta META]
+                      [target]
+
+arguments:
+.RS 7
+.TP
+\fBtarget\fR
+PDF file or directory to audit (default: build/ of the content folder)
+.RE
+
+
+options:
+.RS 7
+.TP
+\fB\-\-flavours\fR \fI\,FLAVOURS\/\fR
+Comma\-separated veraPDF flavours (default: ua2,wt1a,4f)
+
+.TP
+\fB\-\-json\fR \fI\,JSON\/\fR
+Path to write JSON report (default: build/.audit/eaa\-<ts>.json)
+
+.TP
+\fB\-\-markdown\fR \fI\,MARKDOWN\/\fR
+Path to write Markdown summary (default: build/.audit/eaa\-<ts>.md)
+
+.TP
+\fB\-\-strict\fR
+Exit non\-zero on any blocking\-flavour FAIL/ERROR (for CI gating)
+
+.TP
+\fB\-\-timeout\fR \fI\,TIMEOUT\/\fR
+Per\-check timeout in seconds (default: 90)
+
+.TP
+\fB\-\-all\fR
+Audit every PDF under target (default: only registered docs)
+
+.TP
+\fB\-\-meta\fR \fI\,META\/\fR
+meta.yaml path for registry filter (default: data/meta.yaml of the content
+folder)
+.RE
+
+.SS \fBinclusio render\fR
+Write a document's source from its template and data
+
+usage: inclusio render [\-h] \-\-doc DOC [\-\-format {latex,markdown,json,text}]
                        [\-\-mode {draft,submission,camera\-ready}]
 
 options:
@@ -82,7 +130,7 @@ options:
 Document ID to render
 
 .TP
-\fB\-\-format\fR \fI\,{latex,markdown,json}\/\fR
+\fB\-\-format\fR \fI\,{latex,markdown,json,text}\/\fR
 Output format (default: latex)
 
 .TP
@@ -202,9 +250,10 @@ Output YAML path. Omit to print to stdout.
 .RE
 
 .SS \fBinclusio provenance\fR
-Embed C2PA Content Credentials in a registered PDF
+Embed C2PA Content Credentials in a registered PDF, or read them
 
-usage: inclusio provenance [\-h] \-\-doc DOC [\-\-cert CERT] [\-\-key KEY] [\-\-strict]
+usage: inclusio provenance [\-h] \-\-doc DOC [\-\-output OUTPUT] [\-\-verify]
+                           [\-\-cert CERT] [\-\-key KEY] [\-\-alg ALG] [\-\-strict]
 
 options:
 .RS 7
@@ -213,12 +262,26 @@ options:
 Registered document id (must already be built).
 
 .TP
+\fB\-\-output\fR \fI\,OUTPUT\/\fR, \fB\-o\fR \fI\,OUTPUT\/\fR
+Where the signed PDF goes (default: <name>.c2pa.pdf beside the built one).
+
+.TP
+\fB\-\-verify\fR
+Do not sign: print the credentials of the signed PDF, and exit 1 if it has
+none or they are not valid.
+
+.TP
 \fB\-\-cert\fR \fI\,CERT\/\fR
 Path to PEM\-encoded X.509 signing certificate.
 
 .TP
 \fB\-\-key\fR \fI\,KEY\/\fR
 Path to the PEM\-encoded private key for \-\-cert.
+
+.TP
+\fB\-\-alg\fR \fI\,ALG\/\fR
+What \-\-key signs with: es256, es384, es512, ps256, ps384, ps512, ed25519
+(default: es256).
 
 .TP
 \fB\-\-strict\fR

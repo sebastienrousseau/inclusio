@@ -136,6 +136,21 @@ jobs:
           python -m inclusio.cli.build build --mode camera-ready --force || echo "::warning::build step had failures; audit gate is authoritative"
           python -m inclusio.cli.audit --strict
 
+      - name: Build and audit the examples from the installed wheel
+        # What a reader of the README does. The examples run outside the
+        # checkout, so nothing can come from the source tree. `make`
+        # ends in `inclusio audit --strict`.
+        run: |
+          uv build --wheel --out-dir "$RUNNER_TEMP/wheel"
+          uv venv "$RUNNER_TEMP/venv"
+          uv pip install --python "$RUNNER_TEMP/venv/bin/python" "$RUNNER_TEMP"/wheel/*.whl
+          cp -r examples "$RUNNER_TEMP/examples"
+          for example in 01-hello-world 02-cv-from-jsonresume; do
+            make -C "$RUNNER_TEMP/examples/$example" PYTHON="$RUNNER_TEMP/venv/bin/python"
+          done
+          make -C "$RUNNER_TEMP/examples/03-paper-with-citations" \
+            PYTHON="$RUNNER_TEMP/venv/bin/python" build audit citations
+
       # The block below activates once the Sprint 1 smoke is green on CI.
       # Until then it WARNS only (`|| true`) so we can land the workflow
       # without breaking unrelated PRs. Remove `|| true` at end of Sprint 2.

@@ -10,7 +10,7 @@ for scholarly content, and how the four output formats relate.
 ## Prereqs
 
 - `inclusio` (`pip install inclusio`)
-- LuaLaTeX + Pandoc on `PATH`
+- LuaLaTeX, Pandoc and `verapdf` on `PATH`
 
 ## Run it
 
@@ -26,10 +26,9 @@ make clean
 ```
 build/
   paper.pdf                    # Tagged PDF/UA-2 + PDF/A-4f
-  emit/
-    paper.html                 # HTML5 with accessibility metadata
-    paper.xml                  # JATS XML (1.4 archival)
-    paper.epub                 # EPUB3 with Schema.org accessibility
+  paper.html                   # HTML5 with accessibility metadata
+  paper.xml                    # JATS XML (1.3 archiving)
+  paper.epub                   # EPUB3 with Schema.org accessibility
   .audit/eaa-*.json            # veraPDF report
 ```
 

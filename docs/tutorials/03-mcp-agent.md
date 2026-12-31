@@ -5,7 +5,7 @@
 
 By the end of this tutorial you'll have inclusio running as an MCP
 server, connected to Claude Code, and you'll have driven a real
-build + audit + judge sequence through natural language.
+list + audit + render sequence through natural language.
 
 ## Why MCP
 
@@ -21,12 +21,8 @@ Continue, or any other MCP client can:
 - **Probe** version + project manifest as resources
 
 Write operations (mutating `data/meta.yaml`, deleting build outputs)
-are intentionally NOT exposed — the agent reads + computes, you write.
-
-> **2026 note:** The MCP 2026-07-28 RC introduces *Tasks* — stateless
-> resumable operations — which fit publishing pipelines (typeset →
-> tag → validate → sign) cleanly. inclusio's server will adopt Tasks
-> in v0.0.4.
+are not exposed. `render` writes one file, under
+`build/.cache/rendered/`; `audit_pdf` writes none.
 
 ## Step 1 — Install the MCP extra
 
@@ -41,9 +37,7 @@ stdio, which is how Claude Code / Claude Desktop / Cursor connect.
 ## Step 2 — Test the server in isolation
 
 ```bash
-inclusio-mcp --http --port 8765 &
-curl http://localhost:8765/mcp/list_tools | jq
-kill %1
+npx -y @modelcontextprotocol/inspector --cli inclusio-mcp --method tools/list
 ```
 
 You should see four registered tools: `list_docs`, `doc_count`,
@@ -51,8 +45,7 @@ You should see four registered tools: `list_docs`, `doc_count`,
 
 ## Step 3 — Wire into Claude Code
 
-Add to `~/.claude/claude_desktop_config.json` (or your project's
-`.mcp.json`):
+Add to `.mcp.json` in your project:
 
 ```json
 {
@@ -163,8 +156,8 @@ example.
 ```
 
 The server reads `INCLUSIO_CONTENT_DIR` to resolve the content tree.
-Without it, the server uses the engine's bundled content (the
-inclusio repo's own showcase).
+Without it, the server uses the folder in which it starts, when that has a
+`data/meta.yaml`.
 
 ## Common questions
 
@@ -172,15 +165,13 @@ inclusio repo's own showcase).
 function to `inclusio/mcp/server.py` that calls into the engine. See
 the [MCP server reference docs](../mcp-server.md) for the contract.
 
-**What about long-running builds?** The MCP RC's Tasks layer is the
-right answer; inclusio adopts it in v0.0.4. For now, `inclusio build`
-runs synchronously inside the tool call — keep documents small or use
-the stand-alone CLI for long jobs.
+**Can the agent build a PDF?** Not through the server: no tool compiles
+LaTeX. Run `inclusio build` for that.
 
-**Is the server safe to run network-exposed?** With `--http`, yes —
-the surface is read-only and the operations (audit / render) are
-side-effect-free. But authentication is not built-in; put it behind
-a reverse proxy if you bind to a public interface.
+**Is the server safe to run network-exposed?** Not by itself. It asks
+nobody for a password, `audit_pdf` takes any path that the server can
+read, and `render` writes a file. With `--http` it listens on 127.0.0.1
+only; put it behind a proxy with a login before you use another `--host`.
 
 ## Next steps
 

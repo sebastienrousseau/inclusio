@@ -45,6 +45,7 @@ content:
   pdfstandard = ua-2,
   pdfstandard = a-4f,
   lang = en-GB,
+  testphase = {phase-III, table, math, sec-latex},
 }
 \documentclass[final,tagged]{pub-base}
 
@@ -134,11 +135,11 @@ en-GB`.
 
 **Do I need to write structure tags by hand?** No. Standard LaTeX
 constructs (`\section`, `\begin{itemize}`, `\caption`) emit the right
-PDF tags automatically when `\DocumentMetadata{pdfstandard=ua-2}` is
-set. You only need manual tagging for non-standard constructs.
+PDF tags automatically when `\DocumentMetadata` names the `testphase`
+modules shown above. Without them the PDF has no tags at all. You only need manual tagging for non-standard constructs.
 
 **What if I don't want PDF/A-4f?** Drop the `pdfstandard = a-4f` line.
-Audit with `--flavours ua-2,wt1a` to skip the PDF/A profile. Note that
+Audit with `--flavours ua2,wt1a` to skip the PDF/A profile. Note that
 PDF 2.0 is required for PDF/UA-2 even without PDF/A.
 
 **Can I use pdflatex or xelatex instead of LuaLaTeX?** No. inclusio

@@ -16,14 +16,19 @@ Coverage focus:
 
 from __future__ import annotations
 
+import http.client
 import json
+import socket
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from inclusio import __version__
 from inclusio.mcp import server as mcp_server
 
 pytestmark = pytest.mark.skipif(
@@ -272,12 +277,69 @@ def test_render_runtime_guard_rejects_unknown_format(content_root, monkeypatch):
         mcp_server._render_impl("cv", fmt="pdf", mode="draft")
 
 
-# ── _engine_version ────────────────────────────────────────────────────
+# ── --http ─────────────────────────────────────────────────────────────
 
 
-def test_engine_version_reads_pyproject():
-    assert mcp_server._engine_version()  # non-empty string
-    assert mcp_server._engine_version() != "unknown"
+@pytest.fixture
+def http_server(content_root):
+    """Start `inclusio-mcp --http` on a free port; stop it at the end."""
+    started = []
+
+    def start(host):
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        command = [sys.executable, "-m", "inclusio.mcp.server"]
+        server = subprocess.Popen(
+            [*command, "--http", "--host", host, "--port", str(port)],
+            cwd=Path(__file__).resolve().parent.parent,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        started.append(server)
+        for _ in range(200):
+            assert server.poll() is None, server.stderr.read()[-600:]
+            with socket.socket() as knock:
+                if knock.connect_ex(("127.0.0.1", port)) == 0:
+                    return server, port
+            time.sleep(0.1)
+        raise AssertionError("nothing listens")
+
+    yield start
+    for server in started:
+        server.kill()
+        server.wait()
+        server.stderr.close()
+
+
+def _status(port, host_header):
+    """Return the HTTP status of a request that names *host_header*."""
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    connection.request(
+        "POST", "/mcp", b"{}", {"Host": host_header, "Content-Type": "application/json"}
+    )
+    status = connection.getresponse().status
+    connection.close()
+    return status
+
+
+def test_http_listens_where_it_was_told_and_guards_the_host(http_server):
+    """mcp 1.x knows no host in run(): --http ended in a TypeError."""
+    _, port = http_server("127.0.0.1")
+    assert _status(port, "elsewhere.example") == 421
+    assert _status(port, f"127.0.0.1:{port}") != 421
+
+
+def test_http_for_other_computers_answers_and_warns(http_server):
+    server, port = http_server("0.0.0.0")
+    assert _status(port, "elsewhere.example") != 421
+    server.terminate()
+    assert "asks nobody for a password" in server.communicate()[1]
+
+
+def test_the_version_card_names_the_release(content_root):
+    """From the wheel it said "unknown"."""
+    assert json.loads(mcp_server._version_resource_impl())["version"] == __version__
 
 
 # ── CLI entrypoint ─────────────────────────────────────────────────────

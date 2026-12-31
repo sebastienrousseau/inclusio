@@ -11,8 +11,8 @@ build: ## Compile src/paper.tex → build/paper.pdf
 emit: ## Emit HTML5 + JATS XML + EPUB3
 	$(INCLUSIO) emit --doc paper --formats html,jats,epub
 
-audit: ## veraPDF audit
-	$(INCLUSIO) audit --strict || true
+audit: ## veraPDF audit; needs `verapdf` on PATH
+	$(INCLUSIO) audit --strict
 
 citations: ## Citation-grounding judge
 	$(INCLUSIO) judge --doc paper --judge citations

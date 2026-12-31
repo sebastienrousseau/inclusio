@@ -70,12 +70,18 @@
 %% ── Semantic macros: CV sections ────────────────────────────────────────
 
 % Section title formatting
+% Screen readers skip the line under a heading: it is an artifact.
+% LuaLaTeX says so by itself, pdfLaTeX has to be told.
+\newcommand{\pub@titlerule}{%
+  \@ifundefined{tagmcbegin}{\titlerule}{%
+    \tagmcbegin{artifact}\titlerule\tagmcend}%
+}
 \titleformat{\section}
   {\Large\bfseries\color{headingColor}}
   {}
   {0pt}
   {}
-  [\vspace{\goldenratioxs em}\titlerule]
+  [\vspace{\goldenratioxs em}\pub@titlerule]
 
 \titlespacing*{\section}
   {0pt}

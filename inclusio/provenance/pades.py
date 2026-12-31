@@ -3,7 +3,7 @@
 # See LICENSE file for details
 """PAdES (PDF Advanced Electronic Signature) for camera-ready PDFs (S8.5).
 
-Closes Forcing Function #7 fully (alongside C2PA from S8 and SLSA L3
+Closes Forcing Function #7 fully (alongside C2PA from S8 and SLSA
 from S4). PAdES is the eIDAS-aligned PDF signature baseline accepted
 across EU jurisdictions for legal admissibility (Regulation (EU)
 910/2014 + ETSI EN 319 142).

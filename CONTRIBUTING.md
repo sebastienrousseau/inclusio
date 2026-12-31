@@ -185,7 +185,7 @@ land on PyPI.
 
 The `pypi` environment intentionally holds **no secrets and no
 variables** — Trusted Publishing exchanges short-lived OIDC tokens
-at publish time, so there's nothing to rotate. SLSA L3 attestation
+at publish time, so there's nothing to rotate. SLSA attestation
 has its own gate (`SLSA_ATTESTATION_ENABLED=true`); enable it once
 the repo is public or you're on a paid plan with private-repo
 attestations.

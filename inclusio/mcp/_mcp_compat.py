@@ -32,6 +32,7 @@ from __future__ import annotations
 from typing import Any
 
 __all__ = [
+    "LOOPBACK",
     "MCP_MAJOR",
     "AssistantMessage",
     "Context",
@@ -41,6 +42,7 @@ __all__ = [
     "result_content",
     "result_is_error",
     "result_structured",
+    "run_http",
     "server_version",
 ]
 
@@ -76,6 +78,9 @@ def _resolve() -> tuple[Any, Any, int]:
 
 MCPServer, Context, MCP_MAJOR = _resolve()
 
+# Addresses that only this computer reaches.
+LOOPBACK = ("127.0.0.1", "localhost", "::1")
+
 
 def _resolve_prompts() -> tuple[Any, Any]:
     """Return ``(UserMessage, AssistantMessage)`` for the installed SDK.
@@ -106,6 +111,24 @@ def build_server(name: str, version: str) -> Any:
     server = MCPServer(name)  # pragma: no cover  (FastMCP on 1.x)
     server._mcp_server.version = version  # pragma: no cover
     return server  # pragma: no cover
+
+
+def run_http(server: Any, host: str, port: int) -> None:
+    """Serve over Streamable HTTP on ``host`` and ``port``.
+
+    2.x takes both in ``run``. 1.x reads them from the settings of the
+    server, and chose its guard against foreign ``Host`` headers for
+    127.0.0.1 when the server was made; that guard would refuse every
+    request to another address. 2.x has none for such an address either.
+    """
+    if MCP_MAJOR >= 2:
+        server.run(transport="streamable-http", host=host, port=port)
+        return
+    server.settings.host = host  # pragma: no cover
+    server.settings.port = port  # pragma: no cover
+    if host not in LOOPBACK:  # pragma: no cover
+        server.settings.transport_security = None
+    server.run(transport="streamable-http")  # pragma: no cover
 
 
 def server_version(server: Any) -> str:

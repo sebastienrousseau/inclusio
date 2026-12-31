@@ -20,7 +20,7 @@ Optional extras:
 You also need a **LuaLaTeX** toolchain (`tlmgr install scheme-medium`
 is enough) and, for the audit gate, [veraPDF](https://verapdf.org).
 
-## 2. Build, audit, emit, judge — in one command
+## 2. Build and audit in one command
 
 ```bash
 git clone --depth=1 https://github.com/sebastienrousseau/inclusio
@@ -28,13 +28,16 @@ cd inclusio/examples/01-hello-world
 make
 ```
 
-You'll see:
+You'll see, among other lines:
 
 ```
-  BUILD hello [draft] → build
-    OK  build/hello.pdf
-  AUDIT 1 PDF
-    PASS  hello.pdf  ua-2 / wt1a / 4f
+Building 1 document(s) in draft mode (jobs=1)...
+  OK   hello → …/build/hello.pdf
+Results: 1 ok, 0 failed, 0 skipped
+…
+| PDF | `ua2` | `wt1a` | `4f` |
+|---|---|---|---|
+| `hello.pdf` | PASS | PASS | PASS |
 ```
 
 Inspect the artefact:
@@ -82,7 +85,8 @@ documents:
 
 ```latex
 % src/my-doc.tex
-\DocumentMetadata{pdfversion=2.0, pdfstandard=ua-2, pdfstandard=a-4f, lang=en-GB}
+\DocumentMetadata{pdfversion=2.0, pdfstandard=ua-2, pdfstandard=a-4f, lang=en-GB,
+  testphase={phase-III, table, math, sec-latex}}
 \documentclass[final,tagged]{pub-base}
 \begin{document}
 …
@@ -101,4 +105,4 @@ inclusio audit --strict
 - Read [Architecture](./architecture.md) to understand the public-
   engine ↔ private-content boundary.
 - Read [Provenance](./provenance.md) before signing anything you intend
-  to publish — the test-cert detection logic exists for good reason.
+  to publish.

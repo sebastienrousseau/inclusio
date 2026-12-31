@@ -281,7 +281,7 @@ def _version_resource_impl() -> str:
     return json.dumps(
         {
             "name": "inclusio",
-            "version": _engine_version(),
+            "version": __version__,
             "mcp_spec": "0.1",
             "content_root": str(_content_root()),
             "homepage": ("https://github.com/sebastienrousseau/inclusio"),
@@ -526,24 +526,6 @@ def create_server() -> Any:
     return app
 
 
-def _engine_version() -> str:
-    """Read the engine version from pyproject.toml without importlib.metadata.
-
-    Avoids the pip-install-required path so the resource works in
-    editable / source checkouts the same as in installed packages.
-    """
-    try:
-        import tomllib  # 3.11+
-    except ImportError:  # pragma: no cover
-        return "unknown"
-    project_root = Path(__file__).resolve().parent.parent.parent
-    pyproject = project_root / "pyproject.toml"
-    if not pyproject.exists():  # pragma: no cover - only triggered in installed wheel layouts
-        return "unknown"
-    data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-    return data.get("project", {}).get("version", "unknown")
-
-
 def build_parser() -> argparse.ArgumentParser:
     """Return the parser of `inclusio-mcp`; `make man` builds the page from it."""
     parser = argparse.ArgumentParser(
@@ -590,8 +572,15 @@ def main(
 
     app = create_server()
     if args.http:
-        # FastMCP 3.x: streamable HTTP transport.
-        app.run(transport="streamable-http", host=args.host, port=args.port)
+        from inclusio.mcp import _mcp_compat
+
+        if args.host not in _mcp_compat.LOOPBACK:
+            print(
+                f"WARNING: {args.host} can be reached from other computers, "
+                "and the server asks nobody for a password.",
+                file=sys.stderr,
+            )
+        _mcp_compat.run_http(app, args.host, args.port)
     else:
         # Default: stdio transport, the Claude Code default.
         app.run(transport="stdio")

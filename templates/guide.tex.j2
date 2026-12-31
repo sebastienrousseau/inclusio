@@ -1,4 +1,15 @@
-\\documentclass{pub-guide}
-\\begin{document}
-<< title | default("Guide") >>
-\\end{document}
+\DocumentMetadata{
+  pdfversion   = 2.0,
+  pdfstandard  = ua-2,
+  pdfstandard  = a-4f,
+  lang         = en-GB,
+  testphase    = {phase-III, table, math, sec-latex},
+}
+
+\documentclass[<< build_mode | default("draft") >>,tagged]{pub-guide}
+\title{<< title | default("Guide") | tex >>}
+\begin{document}
+<< title | default("Guide") | tex >>
+
+<< description | default("") | tex >>
+\end{document}

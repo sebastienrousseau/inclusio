@@ -1,4 +1,15 @@
-\\documentclass{pub-faq}
-\\begin{document}
-<< title | default("FAQ") >>
-\\end{document}
+\DocumentMetadata{
+  pdfversion   = 2.0,
+  pdfstandard  = ua-2,
+  pdfstandard  = a-4f,
+  lang         = en-GB,
+  testphase    = {phase-III, table, math, sec-latex},
+}
+
+\documentclass[<< build_mode | default("draft") >>,tagged]{pub-faq}
+\title{<< title | default("FAQ") | tex >>}
+\begin{document}
+<< title | default("FAQ") | tex >>
+
+<< description | default("") | tex >>
+\end{document}

@@ -8,8 +8,8 @@ all: build audit ## Build + audit (default)
 build: ## Compile src/hello.tex to build/hello.pdf
 	$(BUILD) build --mode draft
 
-audit: ## Run veraPDF over build/*.pdf
-	$(BUILD) audit --strict || true
+audit: ## Run veraPDF over build/hello.pdf; needs `verapdf` on PATH
+	$(BUILD) audit --strict
 
 clean: ## Remove build/
 	rm -rf build

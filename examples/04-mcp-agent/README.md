@@ -17,9 +17,7 @@ wire it into an agent without writing any glue code.
 
 ```bash
 pip install 'inclusio[mcp]'
-inclusio-mcp --http --port 8765 &
-curl http://localhost:8765/mcp/list_tools | jq
-kill %1
+npx -y @modelcontextprotocol/inspector --cli inclusio-mcp --method tools/list
 ```
 
 You should see four registered tools: `list_docs`, `doc_count`,
@@ -29,14 +27,13 @@ You should see four registered tools: `list_docs`, `doc_count`,
 
 ```bash
 inclusio-mcp                       # stdio transport (Claude Code default)
-inclusio-mcp --http                # Streamable HTTP on :8000
+inclusio-mcp --http                # Streamable HTTP on 127.0.0.1:8000
 inclusio-mcp --http --port 9090    # custom port
 ```
 
 ## Wire it into Claude Code
 
-Add to `~/.claude/claude_desktop_config.json` (Desktop) or your
-project's `.mcp.json`:
+Add to `.mcp.json` in your project:
 
 ```json
 {

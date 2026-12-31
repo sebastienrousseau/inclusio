@@ -5,6 +5,49 @@ are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.0.10] - Unreleased
+
+### Added
+
+- `inclusio audit`, with the options of `python -m inclusio.cli.audit`. It
+  also writes `build/.audit/latest.json`, which the MCP resource
+  `inclusio://audit/latest` reads and nothing wrote before.
+- `inclusio provenance --output` and `--verify`, which the README had named
+  before they existed, and `--alg` for keys other than P-256.
+- `inclusio render --format text`.
+- A CV template with every section of the imported data. It held only the name.
+- A build names the characters that the fonts lack.
+
+### Fixed
+
+- The wheel holds the LaTeX classes, the templates and the shell scripts. An
+  installed `inclusio` could build nothing: `File 'pub-base.cls' not found`.
+- An installed `inclusio` works on the current folder when it has a
+  `data/meta.yaml`, not on the folder of the package.
+- `inclusio-mcp --http` works with mcp 1.x, where it ended in a TypeError, and
+  warns when other computers can reach it.
+- Under LuaLaTeX, dashes, curly quotes and letters such as "ł" vanished from
+  the PDF, and "£" printed as "č".
+- `inclusio provenance` works with c2patool 0.29.1, which refused every
+  request. A refused one leaves no file behind.
+- Examples 01 and 03 give tagged PDFs that pass the audit, and example 02 no
+  longer ends in `KeyError: 'template'`. The examples stop at a failed audit.
+- The templates for FAQ, guide and paper began with a doubled backslash.
+- A CV in Markdown linked to the profiles of the maintainer, whoever it was
+  about. It now links to those in its own data.
+- A tailored CV is built for the mode asked for, and passes the audit: the line
+  under a heading is marked as decoration under pdfLaTeX too.
+- `src/hello.tex` becomes `build/hello.pdf`, not `build/hello.tex/hello.pdf`.
+- `inclusio sitemap` follows `--content-dir`, and `distclean` stays in the
+  content folder.
+- `make render` and `make render-md` named no document and always failed.
+- README, tutorials and examples describe what the programs do. A test reads
+  every command in them with the parser of its program.
+
+### Changed
+
+- softprops/action-gh-release 3.1.1.
+
 ## [0.0.9] - 2026-12-31
 
 ### Added

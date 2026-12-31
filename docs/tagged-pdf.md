@@ -38,7 +38,7 @@ What each piece does:
 | `\DocumentMetadata{...}` (must precede `\documentclass`) | Engages the LaTeX kernel's tagging project. Replaces the old `pdfx` package for PDF/A and contributes the XMP metadata stream natively. |
 | `pdfversion = 2.0` | Required for PDF/UA-2 (which lives only in PDF 2.0). |
 | `pdfstandard = ua-2` | Asserts PDF/UA-2 conformance — the accessibility standard. |
-| `pdfstandard = a-4` | Asserts PDF/A-4 archival conformance — supersedes pdfx's PDF/A-2u target. |
+| `pdfstandard = a-4f` | Asserts PDF/A-4f archival conformance — supersedes pdfx's PDF/A-2u target. |
 | `lang = en-GB` | Document language; flows into `/Lang` in the catalog. |
 | `testphase = {phase-III, table, math, sec-latex}` | Enables current kernel tagging hooks: structure, tables, maths, native LaTeX sectioning. |
 | `[tagged]` class option | Contract assertion: the class **errors loudly** if `\DocumentMetadata` was not called. Prevents silently producing an untagged PDF. |
@@ -66,8 +66,8 @@ verapdf --format text --flavour ua2 build/papers/my-paper.pdf
 # Validate against WTPDF 1.0 Accessibility profile
 verapdf --format text --flavour wt1a build/papers/my-paper.pdf
 
-# Validate against PDF/A-4 archival
-verapdf --format text --flavour 4 build/papers/my-paper.pdf
+# Validate against PDF/A-4f archival
+verapdf --format text --flavour 4f build/papers/my-paper.pdf
 ```
 
 A successful run prints `PASS <path> <flavour>` on a single line.
@@ -116,7 +116,7 @@ Every shipped `pub-*.cls` now passes the four-check matrix:
 
 ## CI
 
-The `verapdf.yml` workflow runs three layers of gates on every push:
+The `verapdf.yml` workflow runs five layers of gates on every push:
 
 1. **Per-class smoke matrix** (`tests/test_pdf_ua_classes.py`) —
    compiles a minimal document per `pub-*.cls` with `[tagged]` and
@@ -124,17 +124,19 @@ The `verapdf.yml` workflow runs three layers of gates on every push:
 2. **Sprint-1 foundation tests** (`tests/test_pdf_ua.py`) — assert the
    `[tagged]` / `[final-untagged]` contract on `pub-base`. BLOCKing.
 3. **Sprint-3 audit CLI tests** (`tests/test_eaa.py`) — unit tests for
-   the `euxis audit` command (mocked veraPDF; no runner deps). BLOCKing.
-4. **Audit step** (`euxis audit --strict`) — runs the real audit
-   against any built public fixtures. WARN-only on public side because
-   public fixtures haven't all migrated to `\DocumentMetadata` yet;
-   the private repo runs the same command **BLOCKing** in its own CI.
+   the `inclusio audit` command (mocked veraPDF; no runner deps). BLOCKing.
+4. **Audit step** (`python -m inclusio.cli.audit --strict`) — runs the
+   real audit against the built public fixtures. BLOCKing.
+5. **Examples from the wheel** — installs the built wheel and runs
+   examples 01 to 03, each with `inclusio audit --strict`.
+   BLOCKing.
 
 ## EAA audit CLI
 
-Sprint 3 ships `euxis audit` as a first-class tool. It runs veraPDF
+`inclusio audit` is a command of its own. It runs veraPDF
 against every registered document's PDF and produces both JSON and
-Markdown reports under `build/.audit/eaa-<timestamp>.{json,md}`.
+Markdown reports under `build/.audit/eaa-<timestamp>.{json,md}`; the last
+one is also `build/.audit/latest.json`.
 
 ```bash
 # audit every registered document

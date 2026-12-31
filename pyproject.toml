@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "inclusio"
-version = "0.0.9"
+version = "0.0.10"
 description = "Accessibility-first publishing engine — PDF/UA-2 + WTPDF + PDF/A-4f, C2PA + PAdES + SLSA provenance, multi-format emission, MCP server."
 readme = "README.md"
 # 3.11 is the floor: 3.9 EOL'd Oct-2025, 3.10 EOLs Oct-2026.
@@ -12,7 +12,7 @@ readme = "README.md"
 # Linux LTS distros that pin 3.11 can still consume the engine.
 requires-python = ">=3.11"
 authors = [
-    { name = "Sebastien Rousseau", email = "contact@sebastienrousseau.com" }
+    { name = "Sebastien Rousseau", email = "sebastienrousseau@users.noreply.github.com" }
 ]
 license = { text = "Apache-2.0 OR MIT" }
 keywords = [
@@ -65,8 +65,8 @@ dev = [
 # inspector. Optional so `pip install inclusio` stays minimal
 # for callers that only want the CLI + audit gate.
 mcp = [
-    # Capped <2: mcp 2.0 removed mcp.server.fastmcp (the FastMCP import the
-    # server uses), so an uncapped install breaks the MCP server + Inspector.
+    # Both majors work, see inclusio/mcp/_mcp_compat.py. A third one may
+    # move the server class again, as 2.0 did.
     "mcp[cli]>=1.27.0,<3",
 ]
 # Sprint 8.5 (#11 / F7 closure): PAdES eIDAS-aligned PDF signing
@@ -135,10 +135,40 @@ quote-style = "double"
 inclusio = "inclusio.cli.build:main"
 inclusio-mcp = "inclusio.mcp.server:main"
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["inclusio*"]
-exclude = ["tests*", ".claude*", ".cursor*"]
+# The classes, templates and shell scripts lie beside the package in a
+# checkout and inside it in the wheel; `inclusio/paths.py` finds both.
+# tests/test_wheel.py compares this list with the folders.
+[tool.setuptools]
+packages = [
+    "inclusio",
+    "inclusio.cli",
+    "inclusio.core.cls",
+    "inclusio.core.sty",
+    "inclusio.emit",
+    "inclusio.judge",
+    "inclusio.mcp",
+    "inclusio.pdf",
+    "inclusio.provenance",
+    "inclusio.scripts",
+    "inclusio.templates",
+    "inclusio.tools",
+]
+
+[tool.setuptools.package-dir]
+"inclusio" = "inclusio"
+"inclusio.core.cls" = "core/cls"
+"inclusio.core.sty" = "core/sty"
+"inclusio.scripts" = "scripts"
+"inclusio.templates" = "templates"
+
+[tool.setuptools.package-data]
+"inclusio.core.cls" = ["*.cls"]
+"inclusio.core.sty" = ["*.sty"]
+"inclusio.scripts" = ["*.sh"]
+"inclusio.templates" = ["*.j2"]
+
+[tool.setuptools.exclude-package-data]
+"*" = ["README.md"]
 
 # `make man` builds the pages; installing the wheel installs them.
 [tool.setuptools.data-files]

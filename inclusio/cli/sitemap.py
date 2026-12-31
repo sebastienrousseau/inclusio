@@ -17,7 +17,6 @@ Usage:
 
 import argparse
 import json
-import os
 import re
 import sys
 from datetime import date
@@ -25,13 +24,10 @@ from pathlib import Path
 
 import yaml
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = SCRIPT_DIR.parent.parent
+from inclusio import paths
 
-# CONTENT_ROOT: where content lives (data/, build/).
-# Defaults to PROJECT_ROOT; overridden by INCLUSIO_CONTENT_DIR env var.
-_env_content = os.environ.get("INCLUSIO_CONTENT_DIR")
-CONTENT_ROOT = Path(_env_content).resolve() if _env_content else PROJECT_ROOT
+# CONTENT_ROOT: where content lives; see `inclusio.paths`.
+CONTENT_ROOT = paths.content_root()
 
 META_FILE = CONTENT_ROOT / "data" / "meta.yaml"
 BUILD_DIR = CONTENT_ROOT / "build"
@@ -67,7 +63,7 @@ def _classify_domain(cls_name):
 
 def _source_exists(src, project_root=None):
     """Check if a source file exists on disk."""
-    root = Path(project_root) if project_root else PROJECT_ROOT
+    root = Path(project_root) if project_root else CONTENT_ROOT
     return (root / src).exists()
 
 

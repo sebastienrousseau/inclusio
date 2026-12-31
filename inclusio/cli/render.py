@@ -20,22 +20,21 @@ import json
 import os
 import re
 import subprocess
-import sys
 from datetime import date
 from pathlib import Path
 
 import yaml
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
+from inclusio import paths
+from inclusio.cli.registry import load_yaml, stop, template_data, template_entry
+
 # ── Paths ────────────────────────────────────────────────────────────────
-SCRIPT_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = SCRIPT_DIR.parent.parent
+PROJECT_ROOT = paths.engine_root()
 DEFAULT_SUBPROCESS_TIMEOUT = int(os.environ.get("EUXIS_SUBPROCESS_TIMEOUT", "300"))
 
-# CONTENT_ROOT: where content lives (data/, templates/, build/).
-# Defaults to PROJECT_ROOT; overridden by INCLUSIO_CONTENT_DIR env var.
-_env_content = os.environ.get("INCLUSIO_CONTENT_DIR")
-CONTENT_ROOT = Path(_env_content).resolve() if _env_content else PROJECT_ROOT
+# CONTENT_ROOT: where content lives; see `inclusio.paths`.
+CONTENT_ROOT = paths.content_root()
 
 META_FILE = CONTENT_ROOT / "data" / "meta.yaml"
 TEMPLATE_DIR = CONTENT_ROOT / "templates"
@@ -56,6 +55,14 @@ def slugify(title):
     return slug.strip("-")
 
 
+def _tex(text):
+    """Escape *text* for LaTeX; what `tailor` has escaped stays as it is."""
+    from inclusio.cli.tailor import _escape_latex_text
+
+    text = "" if text is None else str(text)
+    return _escape_latex_text(text).replace("^", r"\textasciicircum{}")
+
+
 def create_jinja_env(template_dir=None):
     """Create a Jinja2 environment with LaTeX-safe custom delimiters.
 
@@ -63,11 +70,14 @@ def create_jinja_env(template_dir=None):
       - Block:    <% ... %>
       - Variable: << ... >>
       - Comment:  <# ... #>
+
+    A template that `template_dir` lacks comes from the engine itself.
+    The filter `tex` escapes what LaTeX would read as a command.
     """
     if template_dir is None:
         template_dir = TEMPLATE_DIR
-    return Environment(
-        loader=FileSystemLoader(str(template_dir)),
+    env = Environment(
+        loader=FileSystemLoader([str(template_dir), str(PROJECT_ROOT / "templates")]),
         block_start_string="<%",
         block_end_string="%>",
         variable_start_string="<<",
@@ -77,6 +87,8 @@ def create_jinja_env(template_dir=None):
         undefined=StrictUndefined,
         keep_trailing_newline=True,
     )
+    env.filters["tex"] = _tex
+    return env
 
 
 def render_latex(template_name, data, template_dir=None):
@@ -128,8 +140,7 @@ def _render_cv_markdown(data):
     contact_parts = [
         contact.get("phone"),
         contact.get("email"),
-        "linkedin.com/in/sebastienrousseau",
-        "sebastienrousseau.com",
+        *(profile.get("url") for profile in contact.get("profiles") or []),
     ]
     contact_line = " · ".join(p for p in contact_parts if p)
     if contact_line:
@@ -594,6 +605,18 @@ def _generate_xmpdata(doc_id, data, meta, rendered_dir=None):
     return xmp_path
 
 
+# The CLI's "camera-ready" is the LaTeX class option "final": only then
+# does pub-base's \DeclareOption{final} fire and pdfx engage. Without it
+# the unknown option is silently swallowed and no XMP packet is embedded
+# (Adobe's Copyright/Description fields stay empty).
+_CLASS_OPTIONS = {
+    "draft": "draft",
+    "submission": "submission",
+    "camera-ready": "final",
+    "final": "final",
+}
+
+
 def render_document(doc_id, fmt="latex", build_mode="draft", content_root=None, meta=None):
     """Look up a template in meta.yaml and render it.
 
@@ -607,72 +630,26 @@ def render_document(doc_id, fmt="latex", build_mode="draft", content_root=None, 
     expanded by build's `ats_pair` flag) without writing to disk.
     """
     root = Path(content_root).resolve() if content_root else CONTENT_ROOT
-    meta_file = root / "data" / "meta.yaml"
-    template_dir = root / "templates"
     rendered_dir = root / "build" / ".cache" / "rendered"
-
     if meta is None:
-        if not meta_file.exists():
-            print(f"ERROR: {meta_file} not found", file=sys.stderr)
-            sys.exit(1)
-
-        with open(meta_file) as f:
-            meta = yaml.safe_load(f)
-
-    templates = meta.get("templates", {})
-    if doc_id not in templates:
-        print(f"ERROR: No template registered for '{doc_id}'", file=sys.stderr)
-        print(f"Available: {', '.join(templates.keys()) or 'none'}", file=sys.stderr)
-        sys.exit(1)
-
-    entry = templates[doc_id]
-    template_name = entry["template"]
-    data_file = root / "data" / entry["data"]
+        meta = load_yaml(root / "data" / "meta.yaml", "")
+    entry = template_entry(meta, doc_id)
+    data = template_data(root, doc_id, entry)
+    data["build_mode"] = _CLASS_OPTIONS.get(build_mode, "draft")
     doc_type = entry.get("type", doc_id)
-    allow_tailored_override = entry.get("allow_tailored_override", True)
-
-    # Check for tailored data override
-    tailored_data = root / "data" / "tailored" / f"{doc_id}.yaml"
-    if allow_tailored_override and tailored_data.exists():
-        data_file = tailored_data
-
-    if not data_file.exists():
-        print(f"ERROR: Data file {data_file} not found", file=sys.stderr)
-        sys.exit(1)
-
-    with open(data_file) as f:
-        data = yaml.safe_load(f)
-
-    # Inject build mode --- translate the CLI's "camera-ready" to the
-    # LaTeX class option "final" so pub-base's \DeclareOption{final}
-    # fires and pdfx engages. Without this, the unknown
-    # "camera-ready" option is silently swallowed and no XMP packet
-    # is embedded (Adobe's Copyright/Description fields stay empty).
-    _mode_to_class_option = {
-        "draft": "draft",
-        "submission": "submission",
-        "camera-ready": "final",
-        "final": "final",
-    }
-    data["build_mode"] = _mode_to_class_option.get(build_mode, "draft")
-
-    # Render
-    ext_map = {"latex": "tex", "markdown": "md", "json": "json", "text": "txt"}
-    ext = ext_map.get(fmt, "tex")
 
     if fmt == "latex":
-        output = render_latex(template_name, data, template_dir)
+        output, ext = render_latex(entry["template"], data, root / "templates"), "tex"
         # Generate .xmpdata for PDF/A metadata in final mode
         _generate_xmpdata(doc_id, data, meta, rendered_dir)
     elif fmt == "markdown":
-        output = render_markdown(data, doc_type)
+        output, ext = render_markdown(data, doc_type), "md"
     elif fmt == "json":
-        output = render_json(data)
+        output, ext = render_json(data), "json"
     elif fmt == "text":
-        output = render_text(data, doc_type)
+        output, ext = render_text(data, doc_type), "txt"
     else:
-        print(f"ERROR: Unknown format '{fmt}'", file=sys.stderr)
-        sys.exit(1)
+        stop(f"Unknown format '{fmt}'")
 
     rendered_dir.mkdir(parents=True, exist_ok=True)
     out_path = rendered_dir / f"{doc_id}.{ext}"

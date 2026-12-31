@@ -79,7 +79,7 @@ The package installs two manual pages: `man inclusio` and `man inclusio-mcp`.
 ```bash
 git clone https://github.com/sebastienrousseau/inclusio.git
 cd inclusio
-./bin/setup        # check toolchain + install dev extras
+./bin/setup        # check the toolchain (installs nothing)
 make test          # smoke suite
 make coverage      # full suite (gate: 97 %)
 ```
@@ -88,36 +88,38 @@ make coverage      # full suite (gate: 97 %)
 
 ## Quick Start
 
-A complete worked example you can paste into a fresh directory:
+A complete example you can paste into a fresh directory (it needs LuaLaTeX,
+and veraPDF for the audit):
 
 ```bash
 pip install inclusio
 
-# Grab the minimal example, build + audit + emit + judge:
+# Fetch the minimal example, build and audit it:
 git clone --depth=1 https://github.com/sebastienrousseau/inclusio
 cd inclusio/examples/01-hello-world && make
 ```
 
 That single `make` produces `build/hello.pdf` (PDF/UA-2 + WTPDF +
 PDF/A-4f triple-conformance), runs veraPDF over it, and exits
-non-zero if any flavour fails.
+non-zero if any flavour fails, or if veraPDF is missing.
 
 Drive the same surface from Python:
 
 ```python
-# quickstart.py
+# quickstart.py: run it in the root of the clone
 import subprocess
+import sys
 from pathlib import Path
 
-# 1. Render + build the bundled "hello" fixture — the CLI is the
-#    canonical entry point for the LaTeX step.
+# 1. Build the "hello" example. The CLI is the entry point for the
+#    LaTeX step.
 subprocess.run(
-    ["python", "-m", "inclusio.cli.build", "build", "--doc", "hello"],
-    cwd="examples/01-hello-world",
+    [sys.executable, "-m", "inclusio.cli.build",
+     "--content-dir", "examples/01-hello-world", "build", "--doc", "hello"],
     check=True,
 )
 
-# 2. Audit the produced PDF in-process — pure-Python, no subprocess.
+# 2. Audit the PDF. This calls veraPDF once per flavour.
 from inclusio.cli import audit
 
 pdfs = audit.collect_pdfs(
@@ -128,7 +130,7 @@ pdfs = audit.collect_pdfs(
 report = audit.audit(pdfs)
 assert report["summary"]["fail"] == 0, "veraPDF reported a failure"
 print(f'  PASS  {report["summary"]["pdfs"]} PDF(s), '
-      f'{report["summary"]["pass"]}/{report["summary"]["total"]} checks')
+      f'{report["summary"]["pass"]}/{report["summary"]["checks"]} checks')
 # →   PASS  1 PDF(s), 3/3 checks
 ```
 
@@ -136,10 +138,11 @@ print(f'  PASS  {report["summary"]["pdfs"]} PDF(s), '
 
 ## Features
 
-- **Tagged PDF, by default.** Every build emits a PDF/UA-2 +
-  WTPDF + PDF/A-4f triple-conforming artefact via the LaTeX
-  kernel's `tagpdf` integration. The veraPDF audit gate is wired
-  into CI and exits non-zero on any FAIL.
+- **Tagged PDF.** A source that begins with the shown
+  `\DocumentMetadata` becomes a PDF/UA-2 + WTPDF + PDF/A-4f file
+  via the LaTeX kernel's `tagpdf` integration. Every class
+  and examples 1 to 3 are audited with veraPDF in CI, and any FAIL
+  stops the build.
 - **Multi-format emission.** The same LaTeX source produces HTML5
   (WCAG-clean), JATS XML (1.3, JATS4R-ready), and EPUB3 via
   Pandoc.
@@ -149,7 +152,7 @@ print(f'  PASS  {report["summary"]["pdfs"]} PDF(s), '
   heuristic-only fallback when the LLM is unreachable.
 - **Content provenance.** C2PA Content Credentials (via
   `c2patool`), PAdES B-T / B-LT / B-LTA signatures (via
-  `pyhanko`), and SLSA L3 build attestation (via
+  `pyhanko`), and SLSA build attestation of each release (via
   `actions/attest-build-provenance`).
 - **MCP server.** `inclusio-mcp` exposes `list_docs`, `audit_pdf`,
   `render`, and `doc_count` so Claude Code, Cursor, Continue, or
@@ -165,7 +168,7 @@ print(f'  PASS  {report["summary"]["pdfs"]} PDF(s), '
 ### Build, audit, judge a registered document
 
 ```bash
-inclusio build --doc cv --mode draft        # → build/cv.pdf
+inclusio build --doc cv --mode draft        # → build/cv.pdf (in example 02)
 inclusio audit --strict                     # → veraPDF, non-zero on FAIL
 inclusio judge --doc cv --judge ats         # → grade + findings
 ```
@@ -194,7 +197,11 @@ inclusio-mcp                          # stdio (Claude Code default)
 inclusio-mcp --http --port 8765       # Streamable HTTP
 ```
 
-Wire into Claude Code via `~/.claude/claude_desktop_config.json`:
+The server asks nobody for a password. It listens on 127.0.0.1 unless
+`--host` says otherwise; put a proxy with a login in front of it before
+other computers can reach it.
+
+For Claude Code, put this into `.mcp.json` in your project:
 
 ```json
 {
@@ -214,7 +221,14 @@ inclusio provenance --doc cv \
   --cert /path/to/cert.pem \
   --key  /path/to/key.pem \
   --output build/cv.c2pa.pdf
+
+inclusio provenance --doc cv --output build/cv.c2pa.pdf --verify
 ```
+
+`--alg` names what the key signs with (default `es256`; an RSA key needs
+`ps256`). `c2patool` 0.29.1 embeds the manifest without a file type that
+PDF/A-4f asks for: the signed copy still passes PDF/UA-2 and WTPDF, but
+no longer PDF/A-4f.
 
 ---
 
@@ -224,7 +238,7 @@ The `inclusio-mcp` server exposes four MCP tools:
 
 - `list_docs` — Enumerate documents registered in the content tree
 - `doc_count` — Quick count of available documents
-- `render` — Build a tagged, conformant PDF (and other formats) for a document
+- `render` — Write the LaTeX, Markdown, JSON or text of a document from its template
 - `audit_pdf` — Accessibility audit of a PDF (veraPDF)
 
 Plus three read-only resources:
@@ -245,8 +259,8 @@ inclusio/                  # Python package
   provenance/              # c2pa (c2patool) · pades (pyhanko)
   mcp/                     # FastMCP server
   tools/                   # fix_semantic · stamp_pdfs · overlay
-core/                      # LaTeX classes (.cls) and styles (.sty)
-templates/                 # Jinja2 templates for the template-driven docs
+core/                      # LaTeX classes (.cls) and styles (.sty); in the wheel: inclusio/core
+templates/                 # Jinja2 templates; in the wheel: inclusio/templates
 benches/                   # pytest-benchmark micro-benchmarks
 examples/                  # Six self-contained runnable scenarios
 docs/                      # Sphinx documentation
@@ -276,7 +290,7 @@ a `README.md` with the why + the how.
 
 - **[Quickstart](./docs/quickstart.md)** — five-minute walkthrough.
 - **[Tutorials](./docs/tutorials/)** — four end-to-end walkthroughs
-  paired 1 : 1 with the examples.
+  of examples 1, 2, 4, 5 and 6.
 - **[Architecture](./docs/architecture.md)** — public-engine vs
   content-repo boundary, sprint history, decision log.
 - **[Tagged PDF](./docs/tagged-pdf.md)** — the conformance stack.
@@ -293,8 +307,11 @@ make publish CONTENT_DIR=/absolute/path/to/your-content-repo
 ```
 
 The content repo supplies its own `data/meta.yaml` (document
-registry) and `src/**.tex` (LaTeX sources). The engine reads no
-state from outside `INCLUSIO_CONTENT_DIR` once it's set.
+registry) and `src/**.tex` (LaTeX sources). Classes, and templates that
+the content repo lacks, come from the engine.
+
+Without `INCLUSIO_CONTENT_DIR` and `--content-dir`, `inclusio` works on
+the current folder when it has a `data/meta.yaml`.
 
 ## Development
 
@@ -307,20 +324,20 @@ make audit-strict  # veraPDF, exits non-zero on any FAIL
 make docs          # Sphinx
 ```
 
-All commits to `main` are squash-merged via PR. Branch protection
-requires `Lint (ruff)` + `Public Engine Checks (py3.11 / 3.12 /
-3.13)` + the `Signed-commit gate` to pass. See
+Changes reach `main` through a pull request. Branch protection
+requires `Lint (ruff)`, `Public Engine Checks (all)`, `Quality Checks`,
+`Build (draft)`, `Build (camera-ready)`, `veraPDF tagged-PDF audit` and
+the `Signed-commit gate` to pass. See
 [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 
 ## Security
 
 - **SSH-signed commits.** Every commit on `main` is GitHub-verified.
 - **Signed tags.** Release tags are ED25519-signed.
-- **SLSA L3 build provenance** (gated on the repo being public or
-  on a paid GitHub plan).
-- **PyPI Trusted Publishing** wiring (`pypa/gh-action-pypi-publish`)
-  in `release.yml`; flip `vars.PYPI_TRUSTED_PUBLISHING=true` once
-  the PyPI publisher is configured.
+- **SLSA build provenance** for the wheel and the sdist of each
+  release (`gh attestation verify`).
+- **PyPI Trusted Publishing** (`pypa/gh-action-pypi-publish`) in
+  `release.yml`: the workflow holds no token.
 - **Cloud LLM keys are env-var only** — `inclusio` never auto-
   discovers credentials from disk.
 

@@ -60,11 +60,11 @@ lint: ## Run quality checks (semantic, chktex, vale)
 fix: ## Auto-fix semantic violations in src/
 	$(PYTHON) -m inclusio.tools.fix_semantic src/
 
-render: ## Render Jinja2 templates to LaTeX
-	$(BUILD) render
+render: ## Write the LaTeX source of a template — `make render DOC=cv`
+	$(BUILD) render --doc $(or $(DOC),cv)
 
-render-md: ## Render all templates to Markdown
-	$(BUILD) render --format markdown
+render-md: ## Write a template as Markdown — `make render-md DOC=cv`
+	$(BUILD) render --doc $(or $(DOC),cv) --format markdown
 
 blog: ## Render blog posts to Markdown
 	$(BUILD) blog
@@ -80,7 +80,7 @@ judge: ## Score a CV against the ATS judge — `make judge DOC=cv`
 	@if [ -z "$(DOC)" ]; then echo "ERROR: make judge DOC=<cv-id>"; exit 2; fi
 	$(BUILD) judge --doc $(DOC) --judge ats
 
-emit: ## Emit HTML5 + JATS XML for every registered document (Sprint 6/7)
+emit: ## Emit HTML5 + JATS XML + EPUB for every registered document (Sprint 6/7)
 	$(BUILD) emit
 
 emit-html: ## Emit HTML5 only

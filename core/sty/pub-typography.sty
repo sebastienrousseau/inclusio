@@ -11,6 +11,37 @@
 \RequirePackage[utf8]{inputenc}
 \RequirePackage{lmodern}        % Latin Modern: provides bold typewriter + all font shapes
 
+%% ── Letters beyond Latin-1 under LuaLaTeX ───────────────────────────────
+%% LuaLaTeX ignores inputenc and looks up the code point in the 8-bit T1
+%% font: a dash or "ł" vanishes, and a pound sign prints as "č". Here each
+%% character that T1, TS1 and OMS know becomes a command, as under
+%% pdfLaTeX, from the same tables of the LaTeX kernel.
+\RequirePackage{iftex}
+\ifLuaTeX
+  \newcommand*\pub@declarechar[2]{%
+    \pub@needed{"#1}{%
+      \catcode"#1=\active
+      \begingroup\lccode`\~="#1\relax
+      \lowercase{\endgroup\def\pub@char{~}}%
+      \expandafter\protected\expandafter\def\pub@char{%
+        \ifincsname\Uchar"#1 \else#2\fi}%
+    }%
+  }
+  %% À to þ have the same place in T1 as in Unicode, but for three.
+  \newcommand*\pub@needed[2]{%
+    \ifnum#1>"7F
+      \ifnum#1<"C0 #2\else\ifnum#1>"FE #2\else
+        \ifnum#1="D7 #2\fi \ifnum#1="DF #2\fi \ifnum#1="F7 #2\fi
+      \fi\fi
+    \fi
+  }
+  \let\pub@savedeclare\DeclareUnicodeCharacter
+  \let\DeclareUnicodeCharacter\pub@declarechar
+  \@for\pub@table:=t1,ts1,oms\do{\input{\pub@table enc.dfu}}%
+  \pub@declarechar{2026}{\textellipsis}%
+  \let\DeclareUnicodeCharacter\pub@savedeclare
+\fi
+
 %% ── Options: sans (default) or serif ────────────────────────────────────
 \newif\ifpub@serif \pub@seriffalse
 \DeclareOption{sans}{\pub@seriffalse}

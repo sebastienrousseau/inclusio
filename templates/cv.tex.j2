@@ -1,4 +1,94 @@
-\documentclass{pub-cv}
+<# A CV from the data that `inclusio import-resume` and `inclusio tailor`
+   write. Every text goes through `tex`, which escapes what LaTeX would
+   read as a command. A part that the data lacks is left out. #>
+<% set about = contact | default({}) %>
+<% set profile = executive_profile | default(summary | default("")) %>
+<% set abilities = competencies | default(skills | default([])) %>
+<% macro bullets(items) %>
+<% if items %>
+\begin{itemize}
+<% for item in items %>
+  \item << item | tex >>
+<% endfor %>
+\end{itemize}
+<% endif %>
+<% endmacro %>
+<% macro post(company, title, dates, context, items) %>
+\cvsection{<< [company, title] | select | join(": ") | tex >>}{<< dates | tex >>}
+<% if context %>
+<< context | tex >>\par
+<% endif %>
+<< bullets(items) >>
+<% endmacro %>
+\DocumentMetadata{
+  pdfversion   = 2.0,
+  pdfstandard  = ua-2,
+  pdfstandard  = a-4f,
+  lang         = en-GB,
+  testphase    = {phase-III, table, math, sec-latex},
+}
+
+\documentclass[<< build_mode | default("draft") >>,tagged]{pub-cv}
+\title{<< name.first | tex >> << name.last | tex >>}
+\author{<< name.first | tex >> << name.last | tex >>}
+\date{}
 \begin{document}
-<< name.first >> << name.last >>
+\setlength{\parindent}{0pt}
+
+\name{<< name.first | tex >>}{<< name.last | tex >>}
+<% if role | default("") %>
+\role{<< role | tex >>}
+<% endif %>
+<% for detail in [about.phone, about.email, about.location] | select("defined") | select %>
+<< detail | tex >>\par
+<% endfor %>
+<% for page in about.profiles | default([]) if page.url | default("") %>
+\href{<< page.url | tex >>}{<< page.network | default(page.url) | tex >>}\par
+<% endfor %>
+
+<% if profile %>
+\section{Summary}
+<< profile | tex >>
+<% endif %>
+<% if achievements | default([]) %>
+\section{Selected impact}
+<< bullets(achievements) >>
+<% endif %>
+
+<% for job in experience | default([]) + prior_experience | default([]) %>
+<% if loop.first %>
+\section{Experience}
+<% endif %>
+<% for held in job.roles | default([job]) %>
+<< post(job.company | default(""), held.title | default(""), held.dates | default(job.dates | default("")), job.context | default(""), held.bullets | default([])) >>
+<% endfor %>
+<% endfor %>
+<% if innovation | default([]) %>
+\section{Patents and publications}
+<< bullets(innovation) >>
+<% endif %>
+
+<% for school in education | default([]) %>
+<% if loop.first %>
+\section{Education}
+<% endif %>
+\cveducation{<< school.degree | default("") | tex >>}{<< school.institution | default("") | tex >>}{<< school.location | default("") | tex >>}{<< school.year | default("") | tex >>}
+<% endfor %>
+
+<% for ability in abilities %>
+<% if loop.first %>
+\section{Skills}
+<% endif %>
+<% if ability is mapping %>
+\textbf{<< ability.title | default("") | tex >>}: << ability.description | default("") | tex >>\par
+<% else %>
+<< ability | tex >>\par
+<% endif %>
+<% endfor %>
+
+<% if languages | default("") %>
+\section{Languages}
+<< languages | tex >>
+<% endif %>
+
 \end{document}
