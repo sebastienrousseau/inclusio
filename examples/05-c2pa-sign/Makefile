@@ -1,25 +1,25 @@
 .PHONY: sign sign-test verify clean help
 
 PYTHON ?= python3
-INCLUSIO := $(PYTHON) -m inclusio.cli.build --content-dir $(CURDIR)
+# The document of example 01; build it there first (`make build`).
+CONTENT ?= $(CURDIR)/../01-hello-world
+INCLUSIO := $(PYTHON) -m inclusio.cli.build --content-dir $(CONTENT)
 
-PDF_IN  ?= ../01-hello-world/build/hello.pdf
+ALG     ?= es256
 PDF_OUT ?= build/hello.c2pa.pdf
 
 sign-test: ## Sign with c2patool's bundled test cert (dev only)
-	@mkdir -p build
 	$(INCLUSIO) provenance --doc hello --output $(PDF_OUT)
 
 sign: ## Sign with --cert / --key (production)
 	@test -n "$(CERT)" && test -n "$(KEY)" || { \
-	  echo "Usage: make sign CERT=/path/to/cert.pem KEY=/path/to/key.pem"; exit 2; }
-	@mkdir -p build
+	  echo "Usage: make sign CERT=/path/to/cert.pem KEY=/path/to/key.pem [ALG=es256]"; exit 2; }
 	$(INCLUSIO) provenance --doc hello \
-	  --cert $(CERT) --key $(KEY) \
+	  --cert $(CERT) --key $(KEY) --alg $(ALG) --strict \
 	  --output $(PDF_OUT)
 
 verify: ## Verify the embedded manifest
-	$(INCLUSIO) provenance --doc hello --verify
+	$(INCLUSIO) provenance --doc hello --output $(PDF_OUT) --verify
 
 clean: ## Remove build/
 	rm -rf build

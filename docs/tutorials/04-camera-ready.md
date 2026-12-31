@@ -4,9 +4,9 @@
 > [`05-c2pa-sign/`](https://github.com/sebastienrousseau/inclusio/tree/main/examples/05-c2pa-sign/),
 > [`06-pades-sign/`](https://github.com/sebastienrousseau/inclusio/tree/main/examples/06-pades-sign/)
 
-By the end of this tutorial you'll have a PDF carrying three
-independent provenance layers — C2PA Content Credentials, a PAdES
-B-T eIDAS signature, and a SLSA L3 build attestation — and you'll
+By the end of this tutorial you'll have one copy of a PDF with C2PA
+Content Credentials and another with a PAdES B-T eIDAS signature, you'll
+know the SLSA build attestation of the engine's own releases, and you'll
 understand when to use each.
 
 ## Why three layers
@@ -27,8 +27,8 @@ from a GitHub Actions workflow I can audit".
 
 > **2026 regulatory context:** PAdES B-LTA is mandatory under eIDAS 2
 > for qualified e-signatures in EU finance, health, and public-
-> procurement archival. SLSA L3 will be required by the EU CRA from
-> Dec 2027 for "important" products. Plan accordingly.
+> procurement archival. The
+> EU Cyber Resilience Act applies in full from Dec 2027.
 
 ## Prereqs
 
@@ -61,14 +61,18 @@ You should have `build/hello.pdf`.
 inclusio provenance --doc hello \
   --cert /path/to/cert.pem \
   --key  /path/to/key.pem \
+  --alg ps256 \
   --output build/hello.c2pa.pdf
 ```
+
+`--alg` has to fit the key: `ps256` for the RSA key above, `es256` (the
+default) for a P-256 one.
 
 The default manifest contains:
 
 ```json
 {
-  "claim_generator": "inclusio/0.0.3",
+  "claim_generator": "inclusio/0.0.10",
   "assertions": [
     {
       "label": "stds.schema-org.CreativeWork",
@@ -81,34 +85,36 @@ The default manifest contains:
       }
     },
     { "label": "c2pa.actions",
-      "data": { "actions": [{"action": "c2pa.created"}] } }
+      "data": { "actions": [{"action": "c2pa.created",
+        "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCreation"}] } }
   ]
 }
 ```
 
-If you set `--ai-disclosure ai-edits-only`, a third
+If the document has `ai_disclosure: ai-edits-only` in `data/meta.yaml`, a third
 `c2pa.training-mining` assertion is added — the STM Sept-2025
 classification.
 
-**Test-cert warning:** if your cert's CN contains `test`, `sample`,
-`dev`, `demo`, or `localhost`, inclusio flags the result with a
-`WARN:` line and the CLI exits 0 only without `--strict`. Never
-publish a C2PA-signed PDF with a dev cert; verifiers will refuse it.
+**Test-cert warning:** without `--cert` and `--key`, `c2patool` signs with
+a test certificate that anybody can use. inclusio then prints a `WARN:`
+line, and exits 1 with `--strict`. A certificate that no trust list knows
+gives `signingCredential.untrusted` in the report.
 
 Verify:
 
 ```bash
-c2patool build/hello.c2pa.pdf
+inclusio provenance --doc hello --output build/hello.c2pa.pdf --verify
 ```
 
-You'll see the walk of the manifest, including the schema.org
-assertion and the c2pa.actions chain.
+You'll see the manifest, including the schema.org assertion and the
+c2pa.actions chain, and `"validation_state": "Valid"` at the end.
 
 ## Step 3 — Add a PAdES B-T signature
 
-PAdES is layered ON TOP of C2PA. The order is significant —
-sign-last is the convention so the signature covers the C2PA
-manifest too.
+Sign the built PDF, not the copy with the C2PA manifest. Each of the two
+covers the bytes of the whole file, so the second one breaks the first:
+after a PAdES signature the Content Credentials report
+`assertion.dataHash.mismatch`.
 
 ```bash
 python3 -c "
@@ -116,7 +122,7 @@ from inclusio.provenance.pades import sign_pdf
 from pathlib import Path
 
 result = sign_pdf(
-    pdf_path     = Path('build/hello.c2pa.pdf'),
+    pdf_path     = Path('build/hello.pdf'),
     output_path  = Path('build/hello.signed.pdf'),
     cert_path    = Path('cert.pem'),
     key_path     = Path('key.pem'),
@@ -159,10 +165,10 @@ dev cert this is False; for a CA-issued cert it should be True.
 For research papers + reports — **B-T**. For legal contracts +
 regulated-sector archival — **B-LTA**.
 
-## Step 6 — SLSA L3 build provenance (CI)
+## Step 6 — SLSA build provenance (CI)
 
 SLSA attestation happens at *build* time, not sign time. The engine's
-Release workflow already produces SLSA L3 attestations via
+Release workflow already produces SLSA attestations via
 [`actions/attest-build-provenance`](
 https://github.com/actions/attest-build-provenance) when the repo
 variable `SLSA_ATTESTATION_ENABLED=true` is set.
@@ -170,7 +176,7 @@ variable `SLSA_ATTESTATION_ENABLED=true` is set.
 After a tagged release, verify with:
 
 ```bash
-gh attestation verify dist/inclusio-0.0.3-py3-none-any.whl \
+gh attestation verify dist/inclusio-0.0.8-py3-none-any.whl \
   --repo sebastienrousseau/inclusio
 ```
 
@@ -180,22 +186,26 @@ the workflow run, commit SHA, and runner identity.
 ## The complete chain — what verifiers see
 
 ```
+hello.c2pa.pdf
+└── C2PA manifest
+    ├── stds.schema-org.CreativeWork  (author, publisher, name)
+    ├── c2pa.actions                  (created)
+    └── [c2pa.training-mining]        (AI disclosure if set)
+
 hello.signed.pdf
-├── C2PA manifest
-│   ├── stds.schema-org.CreativeWork  (author, publisher, name)
-│   ├── c2pa.actions                  (created)
-│   └── [c2pa.training-mining]        (AI disclosure if set)
-├── PAdES B-T signature
-│   ├── Signing certificate
-│   ├── Signed byte range (covers PDF + C2PA manifest)
-│   └── RFC 3161 timestamp from a trusted TSA
-└── SLSA L3 attestation (separate file, not embedded)
+└── PAdES B-T signature
+    ├── Signing certificate
+    ├── Signed byte range (covers the PDF)
+    └── RFC 3161 timestamp from a trusted TSA
+
+inclusio-<version>-py3-none-any.whl
+└── SLSA attestation (kept by GitHub, not embedded)
     └── in-toto statement linking artefact ← workflow ← commit
 ```
 
-A C2PA verifier reads `hello.signed.pdf` and shows the schema.org
+A C2PA verifier reads `hello.c2pa.pdf` and shows the schema.org
 assertion. Adobe Acrobat shows the PAdES signature in its Signature
-Panel. `gh attestation verify` validates the SLSA chain.
+Panel. `gh attestation verify` validates the attestation of the engine.
 
 ## Common questions
 
@@ -213,7 +223,7 @@ the artefact is internal only. For external publication, get a
 separate C2PA cert.
 
 **How big does the signed PDF get?** A B-T signature adds ~30 KB.
-B-LTA adds ~80 KB. The C2PA manifest adds ~5 KB. Negligible for most
+B-LTA adds ~80 KB. The C2PA manifest adds ~13 KB. Negligible for most
 documents.
 
 ## Next steps
@@ -223,4 +233,4 @@ documents.
   algorithms.
 - The [C2PA specification](https://spec.c2pa.org/) and
   [ETSI EN 319 142](https://www.etsi.org/standard/319142) for PAdES.
-- [SLSA specification](https://slsa.dev/) for SLSA L3.
+- [SLSA specification](https://slsa.dev/) for SLSA.

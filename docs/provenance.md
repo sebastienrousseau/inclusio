@@ -1,13 +1,13 @@
 # Provenance + signing — `inclusio.provenance`
 
 Sprint 8 closes [Forcing Function #7](audit/strategy-2026.md) on the artefact
-side. The engine already ships **SLSA L3 build provenance** for the
+side. The engine already ships **SLSA build provenance** for the
 wheel + sdist via `actions/attest-build-provenance` (see
 `.github/workflows/release.yml`); Sprint 8 adds the per-PDF signal:
 
 | Layer | Status | What it proves |
 |---|---|---|
-| SLSA L3 build provenance | ✅ shipped (S4) | Wheel + sdist were built by *this* GitHub workflow from *this* commit. |
+| SLSA build provenance | ✅ shipped (S4) | Wheel + sdist were built by *this* GitHub workflow from *this* commit. |
 | **C2PA Content Credentials** | ✅ **shipped (S8)** | Per-PDF chain of custody: who, when, with which tools, AI disclosure. |
 | **PAdES signature (eIDAS)** | ✅ **shipped (S8.5)** | Cryptographic signature over the PDF for legal admissibility in EU jurisdictions. B-B / B-T / B-LT / B-LTA baselines via pyhanko. |
 
@@ -20,13 +20,12 @@ as a subprocess (same pattern as the Pandoc emitters). Install the
 static binary:
 
 ```bash
-# macOS
-brew install c2patool  # or: cargo install c2patool
+# Linux: take the archive of the newest release; it unpacks to c2patool/c2patool
+gh release download -R contentauth/c2patool -p '*linux-gnu.tar.gz'
+tar xf ./*linux-gnu.tar.gz
 
-# Debian / Ubuntu
-curl -L -o c2patool.tar.gz \
-  https://github.com/contentauth/c2patool/releases/latest/download/c2patool-linux-x86_64.tar.gz
-tar xf c2patool.tar.gz && sudo mv c2patool /usr/local/bin/
+# With a Rust toolchain
+cargo install c2patool
 ```
 
 ### CLI
@@ -41,10 +40,26 @@ python -m inclusio.cli.build provenance \
     --cert /path/to/cert.pem \
     --key  /path/to/key.pem \
     --strict     # exit 1 if test-cert fallback was used
+
+# Print the credentials of the signed PDF; exit 1 if it has none, or
+# if they are not valid
+python -m inclusio.cli.build provenance --doc whisper-paper --verify
 ```
 
-The output PDF lands at `build/<type>/<doc-stem>.c2pa.pdf`. The
-original PDF is preserved.
+The output PDF lands at `build/<type>/<doc-stem>.c2pa.pdf`, or where
+`--output` says. The original PDF is preserved. `--alg` names what the
+key signs with: `es256` (the default), `es384`, `es512`, `ps256`,
+`ps384`, `ps512` or `ed25519`. An RSA key needs one of the `ps` ones.
+
+The signing was tried with `c2patool` 0.29.1. It embeds the manifest
+without a file type that PDF/A-4f asks for: the signed copy still passes
+PDF/UA-2 and WTPDF, but no longer PDF/A-4f. Keep the original as the
+archive copy.
+
+**One PDF cannot carry C2PA and PAdES at once.** Each covers the bytes of
+the whole file. A PAdES signature on top makes the Content Credentials
+invalid (`assertion.dataHash.mismatch`), and the other way round the PAdES
+signature is no longer intact. Sign two copies.
 
 ### Python API
 
@@ -75,7 +90,7 @@ The minimal manifest the engine emits:
 
 ```json
 {
-  "claim_generator": "inclusio/0.1.0",
+  "claim_generator": "inclusio/0.0.10",
   "title": "Whisper Paper",
   "format": "application/pdf",
   "assertions": [
@@ -92,7 +107,14 @@ The minimal manifest the engine emits:
     },
     {
       "label": "c2pa.actions",
-      "data": {"actions": [{"action": "c2pa.created"}]}
+      "data": {
+        "actions": [
+          {
+            "action": "c2pa.created",
+            "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia"
+          }
+        ]
+      }
     },
     {
       "label": "c2pa.training-mining",
@@ -107,6 +129,9 @@ The minimal manifest the engine emits:
   ]
 }
 ```
+
+Without an AI disclosure the source type is `digitalCreation`, and the
+last assertion is left out.
 
 Callers can add their own assertions via the `extra_assertions=`
 parameter — e.g. a Crossref DOI, an arXiv id, or an ORCID identifier.

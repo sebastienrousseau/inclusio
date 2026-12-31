@@ -2,8 +2,8 @@
 
 Six runnable scenarios that cover the breadth of what **inclusio**
 does. Pick whichever matches what you want to ship first; every
-folder is self-contained and includes a `Makefile` you can run with
-`make`.
+folder but 04 has a `Makefile` you can run with `make`. Example 05 and 06
+sign the PDF of example 01.
 
 ## Which one should I run first?
 
@@ -20,9 +20,9 @@ folder is self-contained and includes a `Makefile` you can run with
 
 | # | Folder | What it teaches | Extra toolchain |
 |---|---|---|---|
-| 1 | [`01-hello-world/`](./01-hello-world/) | Tagged-PDF build + veraPDF audit | LuaLaTeX |
-| 2 | [`02-cv-from-jsonresume/`](./02-cv-from-jsonresume/) | JSON Resume → CV → ATS + JD-fit scoring | LuaLaTeX |
-| 3 | [`03-paper-with-citations/`](./03-paper-with-citations/) | Paper → PDF + HTML + JATS + EPUB + citation judge | LuaLaTeX, Pandoc |
+| 1 | [`01-hello-world/`](./01-hello-world/) | Tagged-PDF build + veraPDF audit | LuaLaTeX, veraPDF |
+| 2 | [`02-cv-from-jsonresume/`](./02-cv-from-jsonresume/) | JSON Resume → CV → ATS + JD-fit scoring | LuaLaTeX, veraPDF |
+| 3 | [`03-paper-with-citations/`](./03-paper-with-citations/) | Paper → PDF + HTML + JATS + EPUB + citation judge | LuaLaTeX, Pandoc, veraPDF |
 | 4 | [`04-mcp-agent/`](./04-mcp-agent/) | `inclusio-mcp` + Claude Code skill | `pip install 'inclusio[mcp]'` |
 | 5 | [`05-c2pa-sign/`](./05-c2pa-sign/) | C2PA Content Credentials | `c2patool` on PATH |
 | 6 | [`06-pades-sign/`](./06-pades-sign/) | PAdES B-T eIDAS signature | `pip install 'inclusio[provenance]'`, a TSA URL |
@@ -66,13 +66,13 @@ Every example follows the same three-knob structure:
 ```
 
 The `Makefile` invokes `python -m inclusio.cli.build --content-dir
-$(CURDIR) <command>`, which means the engine treats the example
+$(CURDIR) build`, which means the engine treats the example
 folder as if it were the full content repo for the duration of the
 build. Drop your own `meta.yaml` + `src/*.tex` into a fresh
 directory and you have a working content repo.
 
 ## Companion tutorials
 
-Each example is paired 1 : 1 with a long-form tutorial in
-[`../docs/tutorials/`](../docs/tutorials/). Read the tutorial for
+Four long-form tutorials in [`../docs/tutorials/`](../docs/tutorials/)
+cover examples 1, 2, 4, and 5 with 6. Read the tutorial for
 the *why*; run the example for the *how*.

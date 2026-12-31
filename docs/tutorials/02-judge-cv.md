@@ -32,7 +32,7 @@ schema) and a `brief.txt` (a sample job description).
 
 ## Step 2 — Convert JSON Resume → CV YAML
 
-inclusio's CV template (`templates/cv.tex.j2`) consumes a YAML schema.
+inclusio's CV template (`cv.tex.j2`, part of the package) consumes a YAML schema.
 The `import-resume` subcommand converts a JSON Resume document into
 that schema:
 
@@ -67,7 +67,8 @@ inclusio build --doc cv --mode draft
 
 This is a two-step process under the hood:
 
-1. **Render** — Jinja2 expands `templates/cv.tex.j2` against
+1. **Render** — Jinja2 expands `cv.tex.j2` (yours in `templates/`, or else
+   the one of the package) against
    `data/cv-data.yaml` → `build/.cache/rendered/cv.tex`.
 2. **Build** — LuaLaTeX compiles that source → `build/cv.pdf`
    (tagged).
@@ -97,11 +98,9 @@ You'll get a grade (A → F), a numeric score (0-100), and a per-check
 finding list:
 
 ```
-ATS report: cv
-Grade: A (96/100)
-Findings: 1
-  [info] killer_phrases: no banned phrases detected
-  ...
+ATS (cv) — Score: 90/100  Grade: A
+
+  ⚠ [warn] date_consistency: Mixed date formats detected: ['mm/yyyy', 'year-year']. Pick one (MM/YYYY recommended for Workday).  (-10)
 ```
 
 ## Step 5 — Run the JD-fit judge
@@ -120,12 +119,9 @@ JD-fit scores how well the CV matches a target role:
    from the CV.
 
 ```
-JD-fit report: cv
-Score: 78/100
-  required_coverage: 88%
-  jaccard: 0.42
-  seniority_match: senior (cv) ↔ senior (jd)
-  missing_required: [rust, opentelemetry]
+JD_FIT (cv) — Score: 50/100  Grade: F
+
+  ✗ [block] missing_required_keywords: 11 'required' keyword(s) not found in the CV: ['autoscaling', 'backend', …
 ```
 
 ## Step 6 — Add LLM rerank (optional)

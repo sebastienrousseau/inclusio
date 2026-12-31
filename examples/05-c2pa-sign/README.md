@@ -10,8 +10,8 @@ a verifier sees.
 
 ## Prereqs
 
-- A registered document already built (run `examples/01-hello-world/
-  make` first, or point at any PDF you have).
+- The document of example 01, built: run `make build` in
+  `examples/01-hello-world` first.
 - `c2patool` on `PATH` — install from
   [contentauth/c2patool releases](https://github.com/contentauth/c2patool/releases).
 - (Optional) A real X.509 cert + key pair for production signing.
@@ -29,30 +29,31 @@ make sign-test       # → build/hello.c2pa.pdf with a test-cert manifest
 ```bash
 make sign \
   CERT=/path/to/signing-cert.pem \
-  KEY=/path/to/signing-key.pem
+  KEY=/path/to/signing-key.pem \
+  ALG=es256          # what the key signs with; ps256 for an RSA key
 ```
 
 ## Verify
 
 ```bash
-c2patool build/hello.c2pa.pdf   # walks the manifest
-inclusio provenance --doc hello --verify   # via the engine
+make verify                     # fails if the credentials are not valid
+c2patool build/hello.c2pa.pdf   # the same report from the tool itself
 ```
 
 ## What's in the manifest
 
 ```jsonc
 {
-  "claim_generator": "inclusio/0.0.3",
+  "claim_generator": "inclusio/0.0.10",
   "assertions": [
     {
       "label": "stds.schema-org.CreativeWork",
       "data": { "@type": "CreativeWork", "name": "...", ... }
     },
     { "label": "c2pa.actions",
-      "data": { "actions": [{ "action": "c2pa.created" }] } },
-    // If --ai-disclosure is set, an extra c2pa.training-mining
-    // assertion declaring AI involvement.
+      "data": { "actions": [{ "action": "c2pa.created", "digitalSourceType": "…" }] } },
+    // If the document has `ai_disclosure:` in meta.yaml, an extra
+    // c2pa.training-mining assertion declaring AI involvement.
   ]
 }
 ```

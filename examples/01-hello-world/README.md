@@ -11,12 +11,12 @@ how to read the audit report.
 
 - `inclusio` (`pip install inclusio`)
 - A LuaLaTeX toolchain (`tlmgr install scheme-medium` is enough)
-- `verapdf` on `PATH` for the audit step (optional)
+- `verapdf` on `PATH` for the audit step; without it, run `make build`
 
 ## Run it
 
 ```bash
-make            # render → build → audit
+make            # build → audit
 ```
 
 Outputs land in `build/`:
@@ -24,7 +24,7 @@ Outputs land in `build/`:
 | File | Meaning |
 |---|---|
 | `build/hello.pdf` | Tagged PDF/UA-2 + PDF/A-4f |
-| `build/.audit/eaa-*.json` | veraPDF report (when veraPDF is installed) |
+| `build/.audit/eaa-*.json` | veraPDF report |
 | `build/.audit/eaa-*.md` | Same report as Markdown |
 
 ## What's actually happening
@@ -36,6 +36,7 @@ Outputs land in `build/`:
   pdfstandard = ua-2,
   pdfstandard = a-4f,
   lang = en-GB,
+  testphase = {phase-III, table, math, sec-latex},
 }
 \documentclass[final,tagged]{pub-base}
 ```
@@ -45,8 +46,8 @@ the kernel:
 
 1. emit a PDF 2.0 stream,
 2. write a `pdfaid:part=4` + `pdfuaid:part=2` XMP packet,
-3. wrap every text run in a `/StructTreeRoot` tag,
-4. and refuse to compile if anything would violate the standards.
+3. and, through the `testphase` modules, write the structure tree that
+   screen readers follow. Leave that line out, and the PDF has no tags.
 
 `inclusio` adds the `pub-base` class (in `core/cls/`) which provides
 the document headers, hyperref configuration, and ATS-friendly

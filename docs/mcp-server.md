@@ -11,8 +11,8 @@ in [`audit/strategy-2026.md`](audit/strategy-2026.md): the AI authoring layer.
 pip install 'inclusio[mcp]'
 ```
 
-The `mcp` extra pulls in `mcp[cli]>=1.27.0` (the official Python SDK
-with FastMCP + inspector). Without the extra, `inclusio-mcp` prints a
+The `mcp` extra pulls in the official Python SDK, `mcp[cli]` from 1.27
+up to and including 2.x. Without the extra, `inclusio-mcp` prints a
 clear install hint and exits 1.
 
 ## Run
@@ -31,6 +31,10 @@ python -m inclusio.mcp.server
 
 The server honours `INCLUSIO_CONTENT_DIR` like every other engine CLI.
 
+It asks nobody for a password. `--host` with another address than
+127.0.0.1 lets other computers in, and prints a warning; put a proxy with
+a login in front of it.
+
 ## Tools
 
 | Name | Inputs | Returns | Notes |
@@ -45,7 +49,7 @@ The server honours `INCLUSIO_CONTENT_DIR` like every other engine CLI.
 | URI | MIME | Contents |
 |---|---|---|
 | `inclusio://meta` | `text/yaml` | Raw `data/meta.yaml`. Empty string when absent. |
-| `inclusio://audit/latest` | `application/json` | `build/.audit/latest.json`. Empty JSON object when no audit has run. |
+| `inclusio://audit/latest` | `application/json` | `build/.audit/latest.json`, which `inclusio audit` writes. Empty JSON object when no audit has run. |
 | `inclusio://version` | `application/json` | Engine version + MCP Server Card (`name`, `version`, `mcp_spec`, `content_root`, `homepage`). |
 
 ## Claude Code integration
@@ -55,10 +59,10 @@ that documents the engine's CLI surface. The MCP server complements the
 skill: the skill tells Claude what's possible; the server provides
 typed structured access.
 
-To register the server with Claude Code:
+To register the server with Claude Code, put this into `.mcp.json` in
+your project:
 
-```bash
-# Add to ~/.config/claude-code/mcp.json (or platform equivalent)
+```json
 {
   "mcpServers": {
     "inclusio": {

@@ -65,8 +65,8 @@ flip it to `True` once the runner's CA bundle knows the issuer.
 
 ## Production warning
 
-`pyhanko` flags certs whose CN contains `test`, `sample`, `dev`,
-`demo`, or `localhost` as test certificates. The `inclusio
-provenance` CLI surfaces this with a `WARN:` line. **Never publish
+The engine takes a certificate whose CN contains `test`, `sample`, `dev`,
+`demo`, or `localhost` for a test certificate, and `make sign` prints
+`test_cert=True` for it. **Never publish
 a PDF signed with a test cert** — auditors and downstream verifiers
 will refuse it.

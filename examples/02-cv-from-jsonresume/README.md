@@ -5,7 +5,7 @@ convert it to `inclusio`'s CV YAML schema, render the CV through the
 Jinja2 template, build the tagged PDF, and score it against the ATS
 heuristic + a job-description brief.
 
-**You'll learn:** the `import-resume` → `tailor` → `build` → `judge`
+**You'll learn:** the `import-resume` → `build` → `audit` → `judge`
 chain that produces an EAA-compliant CV PDF *and* a numeric ATS
 fit-score against a target role.
 
@@ -13,11 +13,12 @@ fit-score against a target role.
 
 - `inclusio` (`pip install inclusio`)
 - LuaLaTeX (for the build step)
+- `verapdf` on `PATH` (for the audit step)
 
 ## Run it
 
 ```bash
-make            # full chain: import → render → build → judge
+make            # full chain: import → build → audit → ATS judge
 make ats        # score CV against the ATS judge
 make jd-fit     # score CV against ./brief.txt
 make clean
@@ -46,5 +47,5 @@ make clean
 
 Instead of `import-resume`, use `inclusio tailor brief.txt
 --type cv` to drive the heuristic CV tailor over an existing
-base YAML. Add `--llm-url http://localhost:8080` to involve a
-local llama.cpp instance for the rerank pass.
+base YAML. It asks the `claude` program for the rewriting when that is
+installed; `--no-ai` keeps to the keywords.
